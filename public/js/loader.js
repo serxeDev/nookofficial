@@ -9,26 +9,29 @@
  * nothing flashes over the page later on.
  */
 
-const DOTS = 22;
+import { pickQuote } from './quotes.js';
+
 /** The overlay in the page counts as one step, so it waits for the app to wake up. */
 let pending = 1;
 let hideTimer = null;
 const waiters = [];
+/** The quote for this visit. It stays the same for as long as the app is loading. */
+let quote = null;
 
 /** Shared state, so the rest of the app knows the app has woken up. */
 export const loaderState = { booted: false };
 
 const box = () => document.getElementById('loader');
 
-/** A row of dots that light up one after another, in the app's own dot language. */
-function buildDots() {
-  const row = box()?.querySelector('.loader-dots');
-  if (!row || row.childElementCount) return;
-  for (let i = 0; i < DOTS; i++) {
-    const dot = document.createElement('i');
-    dot.style.setProperty('--i', String(i));
-    row.append(dot);
-  }
+/** Puts a quote on the screen. A new one is chosen for each visit. */
+function showQuote() {
+  const el = box();
+  if (!el) return;
+  quote ??= pickQuote();
+  const text = el.querySelector('.loader-quote-text');
+  const by = el.querySelector('.loader-quote-by');
+  if (text) text.textContent = quote.text;
+  if (by) by.textContent = quote.by;
 }
 
 /**
@@ -41,7 +44,7 @@ export function loader(note) {
   if (!el || loaderState.booted) return false;
   clearTimeout(hideTimer);
   pending++;
-  buildDots();
+  showQuote();
   el.hidden = false;
   el.classList.remove('out');
   document.body.classList.add('loading');
@@ -82,3 +85,7 @@ export function whenReady() {
 export function boot() {
   loaderState.booted = true;
 }
+
+// The overlay is already on screen when this file runs, so put a quote on it
+// straight away, in case nothing else asks for the overlay.
+showQuote();

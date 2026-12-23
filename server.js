@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createCodes } from './server/codes.js';
 import { authRoutes } from './server/auth-routes.js';
@@ -12,6 +13,12 @@ const modules = path.join(root, 'node_modules');
 const app = express();
 app.disable('x-powered-by');
 const runsLocally = isLocalHost(process.env.HOST || 'localhost');
+
+/** The version comes from package.json, so the app and the package always agree. */
+const VERSION = (() => {
+  try { return JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version || '1.0.0'; }
+  catch { return '1.0.0'; }
+})();
 
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
@@ -31,7 +38,7 @@ app.get('/api/config', (req, res) => {
     storageBucket: e.FIREBASE_STORAGE_BUCKET,
   };
   const ready = firebase.apiKey && firebase.authDomain && firebase.databaseURL && firebase.projectId && firebase.appId;
-  res.set('Cache-Control', 'no-store').json({ firebase: ready ? firebase : null, recaptchaSiteKey: e.RECAPTCHA_SITE_KEY || null, canOpenLinks: runsLocally });
+  res.set('Cache-Control', 'no-store').json({ firebase: ready ? firebase : null, recaptchaSiteKey: e.RECAPTCHA_SITE_KEY || null, canOpenLinks: runsLocally, version: VERSION });
 });
 
 if (runsLocally) app.use('/api/open-link', openLinkRoute());

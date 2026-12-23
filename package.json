@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Tasks, notes, links and a pomodoro room.",
+  "author": "Serxe",
+  "contributors": ["AppBuildersPH"],
   "scripts": {
     "build:css": "tailwindcss -i src/input.css -o public/css/app.css --minify",
     "watch:css": "tailwindcss -i src/input.css -o public/css/app.css --watch=always",

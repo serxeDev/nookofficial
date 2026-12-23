@@ -32,6 +32,7 @@ export const store = {
   mode: 'local',
   recaptchaSiteKey: null,
   canOpenLinks: false,
+  version: '1.0.0',
   user: null,
   data: blank(),
   prefs: structuredClone(DEFAULTS),
@@ -72,9 +73,10 @@ function resumeLocal() {
 
 export async function initStore() {
   try { mergePrefs({ settings: JSON.parse(localStorage.getItem('nook:settings')) || {} }); } catch {}
-  const { firebase, recaptchaSiteKey, canOpenLinks } = await fetch('/api/config').then((r) => r.json());
+  const { firebase, recaptchaSiteKey, canOpenLinks, version } = await fetch('/api/config').then((r) => r.json());
   store.recaptchaSiteKey = recaptchaSiteKey;
   store.canOpenLinks = Boolean(canOpenLinks);
+  store.version = version || '1.0.0';
   addEventListener('storage', (e) => {
     if (e.key === LOCAL_KEY && store.user?.local) { readLocal(); [...COLLECTIONS, 'prefs'].forEach(emit); }
   });

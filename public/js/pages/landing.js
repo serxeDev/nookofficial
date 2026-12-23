@@ -2,6 +2,7 @@ import { store } from '../store.js';
 import { h, icon } from '../ui.js';
 import { loader, loaderDone, whenReady } from '../loader.js';
 import { timer } from '../timer.js';
+import { creditBar } from './credits.js';
 
 const FEATURES = [
   { ico: 'board', title: 'A board that moves', body: 'Drag cards between To do, In progress, Review and Done. Give each one a due date, a priority and a label.' },
@@ -90,7 +91,8 @@ export function landing(root, anchor = '') {
         h('a', { href: '#/links', class: 'text-soft hover:underline' }, 'Links'),
         h('a', { href: '#/pomodoro', class: 'text-soft hover:underline' }, 'Pomodoro'),
         h('a', { href: '#/settings', class: 'text-soft hover:underline' }, 'Settings'))),
-    h('p', { class: 'text-xs text-muted mt-8' }, 'Your data stays yours.')));
+    h('div', { class: 'flex flex-wrap items-center justify-between gap-6 mt-10 pt-8 border-t border-line' },
+      h('p', { class: 'text-xs text-muted' }, 'Your data stays yours.'))));
 
   const hero = h('section', { class: 'landing-hero' }, h('div', { class: 'landing-wrap landing-hero-grid' },
     h('div', { class: 'landing-copy' },
@@ -99,6 +101,7 @@ export function landing(root, anchor = '') {
       h('div', { class: 'flex flex-wrap gap-3 mt-8' },
         h('a', { href: open.href, class: 'btn btn-solid !min-h-12 !px-6 !text-base' }, open.label),
         h('a', { href: second.href, class: 'btn !min-h-12 !px-6 !text-base' }, second.label)),
+      h('div', { class: 'mt-7' }, creditBar()),
       h('div', { class: 'flex flex-wrap gap-2 mt-8' }, chip('No account needed'), chip('Works offline'), chip('Your data in one file'), chip('Backup and restore'))),
     h('div', { class: 'landing-stage' }, roomBox, session)));
 

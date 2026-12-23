@@ -3,6 +3,7 @@ import { h, button, select, segmented, toast } from '../ui.js';
 import { timer } from '../timer.js';
 import { dataTools } from './data.js';
 import { playUiSound } from '../ui-sounds.js';
+import { creditBar } from './credits.js';
 
 export function settings(root) {
   const set = (k) => (v) => setPrefs('settings', { [k]: v });
@@ -49,7 +50,11 @@ export function settings(root) {
         row('Click and hover volume', 'How loud the interface sounds are.', h('input', { type: 'range', min: 0, max: 100, step: 5, value: u.volume, class: '!w-52',
           onchange: (e) => { setPrefs('ui', { volume: Number(e.target.value) }); playUiSound('click', store.prefs.ui.volume); } }))),
       group('Your data',
-        h('div', { class: 'py-4' }, dataTools()))));
+        h('div', { class: 'py-4' }, dataTools())),
+      h('section', { class: 'card !py-2' }, h('h2', { class: 'font-semibold text-lg pt-3' }, 'About'),
+        h('div', { class: 'flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-4' },
+          h('div', { class: 'flex-1 min-w-56' }, h('p', { class: 'font-medium' }, 'Nook'), h('p', { class: 'text-sm text-muted' }, 'Version and who made it.')),
+          creditBar()))));
   };
   draw();
 }

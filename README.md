@@ -20,6 +20,14 @@ Settings has **Export my data** and **Import a backup**. A backup is one JSON fi
 
 Settings has a **Clicks and hovers** group. Turn on *Interface sounds* and every button press and pointer hover makes a small sound, generated in code. The volume slider sets how loud they are. The browser only allows sound after the first click, so the hover sound joins in from then on.
 
+## The version
+
+The version lives in `package.json` and nowhere else. The server reads it and hands it to the browser through `/api/config`, so the build bar and the package can never disagree. Change the version in `package.json` and the app shows the new one.
+
+## The build bar
+
+Under the buttons in the hero of the landing page, and in the About part of Settings, there is a bar with the developer's picture, the version and the maker's logo. The images live in `public/images/`.
+
 ## The background dots
 
 Settings has a **Dotted background** switch under Appearance. Turn it off and the dotted pattern behind everything disappears. The dots stay faint either way, so they never fight with the text.
