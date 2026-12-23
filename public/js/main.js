@@ -82,7 +82,7 @@ function route() {
       h('a', { href: '#/dashboard', class: 'font-dots font-black text-2xl', 'aria-label': 'Nook, dashboard' }, 'nook'),
       wide.matches && nav,
       h('div', { class: 'flex items-center gap-1' }, chip,
-        store.mode === 'firebase' && iconButton('out', `Sign out (${store.user.local ? 'this device' : store.user.email})`, () => auth.signOut().catch((e) => toast(e.message))))),
+        iconButton('out', 'Clear this device and start again', () => auth.signOut().catch((e) => toast(e.message))),
     main, wide.matches ? '' : nav);
   const paintChip = () => {
     const live = timer.state.running || timer.state.remaining < timer.length();
@@ -147,7 +147,7 @@ prefersStill.addEventListener('change', applySettings);
 
 try { await initStore(); } catch (e) {
   console.error(e);
-  toast('Could not reach Firebase. Check your connection and .env values. You can still use Nook on this device.', 9000);
+  toast('Could not start Nook. Reload the page and try again.', 9000);
 }
 applySettings();
 timer.refresh();

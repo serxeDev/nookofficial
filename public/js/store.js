@@ -1,6 +1,5 @@
 import { toast } from './ui.js';
 
-const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/13.5.1';
 const COLLECTIONS = ['tasks', 'sprints', 'notes', 'linkGroups', 'sessions'];
 
 export const DEFAULTS = {
@@ -22,9 +21,6 @@ export const DEFAULTS = {
 const listeners = new Set();
 const authListeners = new Set();
 const LOCAL_KEY = 'nook:data';
-let fb = null;          // Firebase handles when configured
-let unsubscribe = [];
-const cloud = () => fb && !store.user?.local; // Local use stays available even with Firebase set up
 
 const blank = () => Object.fromEntries(COLLECTIONS.map((c) => [c, []]));
 
@@ -73,57 +69,17 @@ function resumeLocal() {
 
 export async function initStore() {
   try { mergePrefs({ settings: JSON.parse(localStorage.getItem('nook:settings')) || {} }); } catch {}
-  const { firebase, recaptchaSiteKey, canOpenLinks, version } = await fetch('/api/config').then((r) => r.json());
+  const { recaptchaSiteKey, canOpenLinks, version } = await fetch('/api/config').then((r) => r.json());
   store.recaptchaSiteKey = recaptchaSiteKey;
   store.canOpenLinks = Boolean(canOpenLinks);
   store.version = version || '1.0.0';
   addEventListener('storage', (e) => {
     if (e.key === LOCAL_KEY && store.user?.local) { readLocal(); [...COLLECTIONS, 'prefs'].forEach(emit); }
   });
-  if (!firebase) { store.user = { name: 'You', local: true }; readLocal(); return; } // No accounts set up: open straight away
-  let app, auth, rtdb;
-  try {
-    [app, auth, rtdb] = await Promise.all(['app', 'auth', 'database'].map((m) => import(`${FIREBASE_CDN}/firebase-${m}.js`)));
-  } catch (e) { resumeLocal(); throw e; } // Offline: local use still works
-  store.mode = 'firebase';
-  const instance = app.initializeApp(firebase);
-  fb = { ...auth, ...rtdb, a: auth.getAuth(instance), db: rtdb.getDatabase(instance) };
-  await new Promise((resolve) => {
-    fb.onAuthStateChanged(fb.a, async (u) => {
-      unsubscribe.forEach((f) => f());
-      unsubscribe = [];
-      store.data = blank();
-      store.user = u && { uid: u.uid, name: u.displayName || u.email, email: u.email };
-      if (u) await subscribe(u.uid);
-      else resumeLocal();
-      emitAuth();
-      resolve();
-    });
-  });
+  // Everything lives in this browser, so Nook opens straight away.
+  store.user = { name: 'You', local: true };
+  readLocal();
 }
-
-/** Live listeners for this user's data. Resolves once preferences have loaded. */
-function subscribe(uid) {
-  const failed = (e) => toast(/permission_denied/i.test(e.code || e.message)
-    ? 'The database refused access. Publish database.rules.json in your Firebase console, and check this email is verified.' : `Could not sync: ${e.message}`, 9000);
-  const at = (p) => fb.ref(fb.db, `users/${uid}/${p}`);
-  for (const col of COLLECTIONS) {
-    // Session ids contain their end time, so the last 500 keys are the newest.
-    const q = col === 'sessions' ? fb.query(at(col), fb.orderByKey(), fb.limitToLast(500)) : at(col);
-    unsubscribe.push(fb.onValue(q, (snap) => {
-      store.data[col] = Object.entries(snap.val() || {}).map(([id, v]) => ({ ...v, id }));
-      emit(col);
-    }, col === 'tasks' ? failed : () => {})); // One message is enough when access is refused
-  }
-  return new Promise((resolve) => {
-    setTimeout(resolve, 5000); // Do not hold the app up on a slow connection
-    unsubscribe.push(fb.onValue(at('prefs'), (snap) => { mergePrefs(snap.val() || {}); emit('prefs'); resolve(); }, () => resolve()));
-  });
-}
-
-const syncError = (e) => toast(`That change was not saved: ${e.message}`);
-/** Writes only the fields given, so edits from two devices do not overwrite each other. */
-const write = (paths) => fb.update(fb.ref(fb.db, `users/${store.user.uid}`), paths).catch(syncError);
 
 export function add(col, item) {
   const id = item.id || crypto.randomUUID();
@@ -134,10 +90,6 @@ export const update = (col, id, patch) => setMany(col, [[id, patch]]);
 
 export function setMany(col, changes) {
   if (!changes.length) return;
-  if (cloud()) {
-    write(Object.fromEntries(changes.flatMap(([id, patch]) => Object.entries(patch).map(([k, v]) => [`${col}/${id}/${k}`, v ?? null]))));
-    return;
-  }
   for (const [id, patch] of changes) {
     const i = store.data[col].findIndex((x) => x.id === id);
     if (i < 0) store.data[col].push({ ...patch, id });
@@ -147,7 +99,6 @@ export function setMany(col, changes) {
   emit(col);
 }
 export function remove(col, id) {
-  if (cloud()) { write({ [`${col}/${id}`]: null }); return; }
   store.data[col] = store.data[col].filter((x) => x.id !== id);
   writeLocal();
   emit(col);
@@ -158,17 +109,7 @@ export function remove(col, id) {
  * there. Used when a backup is imported.
  */
 export function replaceAll(col, items) {
-  // Firebase says no to empty values, so they are left out.
-  const clean = (o) => JSON.parse(JSON.stringify(o, (k, v) => (v === undefined ? null : v)));
-  const list = items.map((x) => clean({ ...x, id: x.id || crypto.randomUUID() }));
-  if (cloud()) {
-    const paths = {};
-    for (const old of store.data[col]) if (!list.some((x) => x.id === old.id)) paths[`${col}/${old.id}`] = null;
-    for (const item of list) paths[`${col}/${item.id}`] = item;
-    write(paths);
-    return;
-  }
-  store.data[col] = list;
+  store.data[col] = items.map((x) => ({ ...x, id: x.id || crypto.randomUUID() }));
   writeLocal();
   emit(col);
 }
@@ -176,58 +117,22 @@ export function replaceAll(col, items) {
 /** Replaces the settings in a group, for example when a backup is imported. */
 export function replacePrefs(group, values) {
   mergePrefs({ ...store.prefs, [group]: { ...DEFAULTS[group], ...values } });
-  if (cloud()) write({ [`prefs/${group}`]: JSON.parse(JSON.stringify(store.prefs[group], (k, v) => (v === undefined ? null : v))) });
-  else writeLocal();
+  writeLocal();
   emit('prefs');
 }
 export function setPrefs(group, patch) {
   mergePrefs({ ...store.prefs, [group]: { ...store.prefs[group], ...patch } });
-  if (cloud()) write(Object.fromEntries(Object.entries(patch).map(([k, v]) => [`prefs/${group}/${k}`, v])));
-  else writeLocal();
+  writeLocal();
   emit('prefs');
 }
 
 /** The settings as plain text, used by the settings page and by a backup. */
 export const prefsOf = () => structuredClone(store.prefs);
 
-async function post(path, body) {
-  const res = await fetch(`/api/auth/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'The server did not answer properly. Try again.');
-}
-
-let captcha;
-/** Loads reCAPTCHA only when a code is requested, so nobody else is tracked by it. */
-async function humanToken(action) {
-  const key = store.recaptchaSiteKey;
-  if (!key) return '';
-  captcha ??= new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(key)}`;
-    s.onload = () => window.grecaptcha.ready(ok);
-    s.onerror = () => { captcha = null; no(new Error('The robot check did not load. Turn off your ad blocker for this site and try again.')); };
-    document.head.append(s);
-  });
-  await captcha;
-  try { return await window.grecaptcha.execute(key, { action }); }
-  catch { throw new Error('reCAPTCHA refused this site key. It must be a v3 key that lists this domain.'); }
-}
-
 export const auth = {
-  signIn: (email, password) => fb.signInWithEmailAndPassword(fb.a, email, password),
-  google: () => fb.signInWithPopup(fb.a, new fb.GoogleAuthProvider()),
-  /** Emails a code. `purpose` is 'signup' or 'reset'. */
-  async requestCode(purpose, email) {
-    await post('request-code', { purpose, email, token: await humanToken('request_code') });
-  },
-  /** Checks the code, creates the account or sets the password, then signs in. */
-  async confirmCode(details) {
-    await post('confirm-code', details);
-    await fb.signInWithEmailAndPassword(fb.a, details.email.trim(), details.password);
-  },
+  /** Marks this browser as the one holding the work. */
   local() { localStorage.setItem('nook:local-user', '1'); store.user = { name: 'You', local: true }; readLocal(); emitAuth(); },
   async signOut() {
-    if (cloud()) return fb.signOut(fb.a);
     localStorage.removeItem('nook:local-user'); // Data stays, ready for next time.
     store.user = null; store.data = blank(); emitAuth();
   },

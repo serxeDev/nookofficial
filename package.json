@@ -6,7 +6,17 @@
   "description": "Tasks, notes, links and a pomodoro room.",
   "author": "Serxe",
   "contributors": ["AppBuildersPH"],
+  "main": "server.js",
+  "engines": {
+    "node": "22.x"
+  },
+  "overrides": {
+    "jwks-rsa": {
+      "jose": "^4.15.9"
+    }
+  },
   "scripts": {
+    "build": "npm run build:css",
     "build:css": "tailwindcss -i src/input.css -o public/css/app.css --minify",
     "watch:css": "tailwindcss -i src/input.css -o public/css/app.css --watch=always",
     "prestart": "npm run build:css",
@@ -26,9 +36,7 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
-    "firebase-admin": "^14.7.0",
     "jspdf": "^4.2.1",
-    "nodemailer": "^11.1.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
