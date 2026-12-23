@@ -12,6 +12,7 @@ import { settings } from './pages/settings.js';
 import { pomodoro } from './pages/pomodoro.js';
 import { loader, loaderDone, boot } from './loader.js';
 import { installUiSounds } from './ui-sounds.js';
+import { setRoom } from './room-hold.js';
 
 const PAGES = {
   dashboard: { label: 'Dashboard', ico: 'grid', render: dashboard, focus: [0.95, 0.02] },
@@ -112,6 +113,7 @@ async function placeRoom() {
     try {
       const { createRoom } = await import('./room/room.js');
       room ??= createRoom(dock);
+      setRoom(room);
       room.customise(store.prefs.room);
       room.setActivity(timer.activity());
       applySettings();

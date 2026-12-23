@@ -1,6 +1,7 @@
 import { store, setPrefs } from '../store.js';
 import { h, icon, iconButton, labelled, select, segmented, isoDay, plural } from '../ui.js';
 import { timer } from '../timer.js';
+import { getRoom } from '../room-hold.js';
 
 let trayOpen = false;
 const COLOURS = {
@@ -98,9 +99,18 @@ export function pomodoro(root) {
   const onKey = (e) => { if (e.key === 'Escape' && trayOpen) { showTray(false); gear.focus(); } };
   addEventListener('keydown', onKey);
 
+  // Zoom buttons for the room: the wheel and a pinch work too, but these help on a touch screen.
+  const zoomIn = iconButton('plus', 'Zoom in on the room', () => getRoom()?.zoomIn(), '!w-10 min-h-10');
+  const zoomOut = iconButton('minus', 'Zoom out of the room', () => getRoom()?.zoomOut(), '!w-10 min-h-10');
+  const zoomReset = iconButton('reset', 'Put the room back to its usual view', () => getRoom()?.resetZoom(), '!w-10 min-h-10');
+  const zoomRow = h('div', { class: 'flex items-center gap-1.5', role: 'group', 'aria-label': 'Room zoom' },
+    zoomOut, zoomReset, zoomIn);
+
   root.replaceChildren(h('div', { class: 'pomo' }, h('div', { class: 'flex flex-col gap-5' },
     h('h1', { class: 'sr-only' }, 'Pomodoro'), h('div', { class: 'flex items-center gap-2' }, modes, gear), time, h('div', { class: 'dots-track shrink-0' }, bar), status,
-    h('div', { class: 'flex gap-2' }, play, iconButton('reset', 'Start this session over', timer.reset, '!w-12 min-h-12'), iconButton('skip', 'Skip to the next session', timer.skip, '!w-12 min-h-12')), working)));
+    h('div', { class: 'flex gap-2' }, play, iconButton('reset', 'Start this session over', timer.reset, '!w-12 min-h-12'), iconButton('skip', 'Skip to the next session', timer.skip, '!w-12 min-h-12')),
+    zoomRow,
+    working)));
   paint(); drawWorking(); showTray(trayOpen);
   const offTimer = timer.on(paint);
   const offStore = store.on((name) => { if (name === 'tasks' || name === 'sessions') drawWorking(); if (name === 'prefs') paint(); });

@@ -196,6 +196,38 @@ html[data-density="compact"] { --pad: .8rem; --gap: .6rem; }
   .credit-version { font-variant-numeric: tabular-nums; }
   .credit-dot { color: var(--muted); font-size: .75rem; }
 
+  /* The rich text field: a small toolbar over a typing area. */
+  .rich-field { display: grid; gap: .4rem; }
+  .rich-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; padding: .25rem; border: 1px solid var(--card-border); border-radius: 9px 9px 0 0; background: var(--surface); }
+  .rich-tools .tool { min-width: 2rem; min-height: 2rem; font-size: .85rem; }
+  .rich-area { padding: .65rem .75rem; border: 1px solid var(--card-border); border-top: 0; border-radius: 0 0 9px 9px; background: #101010; font-size: .95rem; line-height: 1.6; outline: none; overflow-wrap: break-word; }
+  .rich-area:focus-visible { border-color: var(--accent); }
+  .rich-area:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+  .rich-area ul, .rich-area ol { margin: .4rem 0; padding-left: 1.4em; }
+  .rich-area li { margin: .15rem 0; }
+  .rich-area ul[data-list="check"] { list-style: none; padding-left: 1.2em; }
+  .rich-area ul[data-list="check"] > li { position: relative; }
+  .rich-area ul[data-list="check"] > li::before { content: "\2610"; position: absolute; left: -1.2em; }
+  .rich-area ul[data-list="check"] > li[data-done] { text-decoration: line-through; opacity: .6; }
+  .rich-area ul[data-list="check"] > li[data-done]::before { content: "\2611"; }
+  .rich-area b, .rich-area strong { font-weight: 700; }
+  .rich-area i, .rich-area em { font-style: italic; }
+  .rich-area u { text-decoration: underline; }
+  .rich-area s, .rich-area strike, .rich-area del { text-decoration: line-through; }
+
+  /* A task card shows its description with the same formatting. */
+  .task-details { display: grid; gap: .2rem; }
+  .task-details ul, .task-details ol { margin: 0; padding-left: 1.2em; list-style: revert; }
+  .task-details li { margin: 0; }
+  .task-details ul[data-list="check"] { list-style: none; padding-left: 1.1em; }
+  .task-details ul[data-list="check"] > li { position: relative; }
+  .task-details ul[data-list="check"] > li::before { content: "\2610"; position: absolute; left: -1.1em; }
+  .task-details ul[data-list="check"] > li[data-done] { text-decoration: line-through; opacity: .6; }
+  .task-details ul[data-list="check"] > li[data-done]::before { content: "\2611"; }
+  .task-details p { margin: 0; }
+  .task-details > :first-child { margin-top: 0; }
+  .task-details div { display: contents; }
+
   /* Every page fades in as it is drawn, so a change of page never jumps.
      Only opacity moves: a transform would move the fixed tray on the timer page.
      A plain fade is gentle enough to keep even when motion is turned down. */

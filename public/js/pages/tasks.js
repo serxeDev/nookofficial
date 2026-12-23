@@ -1,5 +1,7 @@
 import { store, add, update, remove } from '../store.js';
 import { h, button, icon, labelled, select, modal, ask, isoDay, dayLabel } from '../ui.js';
+import { richField } from '../editor-field.js';
+import { toFragment } from './rich-text.js';
 
 export const STATUSES = [['todo', 'To do'], ['doing', 'In progress'], ['review', 'Review'], ['done', 'Done']];
 const PRIORITIES = [['high', 'High'], ['normal', 'Normal'], ['low', 'Low']];
@@ -17,14 +19,21 @@ export function priority(p) {
 export function taskDialog(task) {
   const t = { ...task };
   const set = (k) => (v) => { t[k] = v; };
+  let details = '';
+  const editor = richField({
+    value: task.details || '',
+    placeholder: 'Add a description. Lists, bold and italics all work.',
+    label: 'Description',
+    onchange: (html) => { details = html; },
+  });
   modal('Edit task', (close) => h('form', { class: 'grid gap-4', onsubmit(e) {
     e.preventDefault();
     if (!t.title.trim()) return;
-    update('tasks', t.id, { title: t.title.trim(), details: (t.details || '').trim(), priority: t.priority, due: t.due, label: t.label.trim(), ...(t.status !== task.status ? statusPatch(t.status) : {}) });
+    update('tasks', t.id, { title: t.title.trim(), details: details.trim(), priority: t.priority, due: t.due, label: t.label.trim(), ...(t.status !== task.status ? statusPatch(t.status) : {}) });
     close();
   } },
   labelled('Title', h('input', { class: 'field', value: t.title, required: true, oninput: (e) => set('title')(e.target.value) })),
-  labelled(`Short description (up to ${MAX_DESCRIPTION} characters)`, h('textarea', { class: 'field min-h-20', maxlength: MAX_DESCRIPTION, value: t.details || '', oninput: (e) => set('details')(e.target.value) })),
+    h('div', { class: 'grid gap-2' }, h('span', { class: 'label' }, 'Description'), editor.root),
   h('div', { class: 'grid sm:grid-cols-2 gap-4' },
     labelled('Column', select(STATUSES, t.status, set('status'))),
     labelled('Priority', select(PRIORITIES, t.priority, set('priority'))),
@@ -46,7 +55,7 @@ const card = (t) => {
   ].filter(Boolean);
   return h('button', { type: 'button', 'data-id': t.id, class: 'card !p-4 text-left grid gap-1.5 w-full select-none cursor-grab hover:border-white/40', onclick: () => { if (!dragged) taskDialog(t); }, onpointerdown: (e) => startDrag(e, t.id), oncontextmenu: (e) => { if (dragged) e.preventDefault(); } },
     h('span', { class: `font-semibold leading-snug break-words min-w-0 ${t.status === 'done' ? 'text-muted line-through' : ''}` }, t.title),
-    t.details && h('span', { class: 'text-sm text-soft leading-snug break-words min-w-0 line-clamp-3' }, t.details),
+    t.details && h('span', { class: 'task-details text-sm text-soft leading-snug break-words min-w-0' }, toFragment(t.details)),
     extras.length > 0 && h('span', { class: 'flex items-center gap-2.5 text-xs text-muted min-w-0 mt-1.5' }, extras));
 };
 
@@ -125,46 +134,55 @@ function startDrag(e, id) {
   frame = requestAnimationFrame(edgeScroll);
 }
 
-let adding = null; // { status, title, details } while a new card is being written
-
 function column([status, name], redraw) {
   const tasks = tasksIn(status);
   const list = h('div', { class: 'grid gap-2.5', 'data-cards': true }, tasks.map(card));
-
-  const open = adding?.status === status;
-  const submit = () => {
-    const title = adding.title.trim();
-    if (!title) return;
-    const { details } = adding;
-    adding = { status, title: '', details: '' }; // Stays open, ready for the next card
-    add('tasks', { title, details: details.trim(), ...statusPatch(status), priority: 'normal', due: '', label: '', order: Date.now() });
-  };
-  const form = open && h('form', { class: 'card !p-3 grid gap-2', onsubmit(e) { e.preventDefault(); submit(); }, onkeydown(e) { if (e.key === 'Escape') { adding = null; redraw(); } } },
-    h('input', { class: 'field', 'data-new': 'title', placeholder: 'Title', 'aria-label': 'Title', required: true, value: adding.title, oninput: (e) => { adding.title = e.target.value; } }),
-    h('textarea', { class: 'field min-h-16 resize-none', 'data-new': 'details', placeholder: 'Short description', 'aria-label': 'Short description', maxlength: MAX_DESCRIPTION, value: adding.details,
-      oninput: (e) => { adding.details = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.form.requestSubmit(); } } }),
-    h('div', { class: 'flex justify-end gap-1' }, button('Close', () => { adding = null; redraw(); }, { kind: 'btn-quiet' }), button('Add card', null, { type: 'submit', kind: 'btn-solid' })));
 
   // The whole column takes the drop, so there is no small target to hit.
   return h('section', { 'data-status': status, class: 'rounded-[14px] bg-bg/85 border border-line p-3 flex flex-col gap-3 min-h-[60dvh]', 'aria-label': name },
     h('h2', { class: 'flex justify-between px-1 font-semibold' }, name, h('span', { class: 'text-muted font-normal' }, String(tasks.length))),
     list,
-    form || h('button', { type: 'button', class: 'btn btn-quiet justify-start w-full', 'aria-label': `Add a card to ${name}`, onclick: () => { adding = { status, title: '', details: '' }; redraw(true); } }, icon('plus'), 'Add a card'));
+    h('button', { type: 'button', class: 'btn btn-quiet justify-start w-full', 'aria-label': `Add a card to ${name}`, onclick: () => newTaskDialog(status) }, icon('plus'), 'Add a card'));
+}
 
+/** Opens the window for a new card, with room for a long description. */
+function newTaskDialog(status) {
+  const t = { title: '', label: '', due: '', priority: 'normal' };
+  const set = (k) => (v) => { t[k] = v; };
+  let details = '';
+  const editor = richField({
+    placeholder: 'Add a description. Lists, bold and italics all work.',
+    label: 'Description',
+    onchange: (html) => { details = html; },
+  });
+  modal(`New card in ${STATUSES.find(([id]) => id === status)?.[1] ?? 'To do'}`, (close) => h('form', { class: 'grid gap-4', onsubmit(e) {
+    e.preventDefault();
+    const title = t.title.trim();
+    if (!title) return;
+    add('tasks', { title, details: details.trim(), ...statusPatch(status), priority: t.priority, due: t.due, label: t.label.trim(), order: Date.now() });
+    close();
+  } },
+    labelled('Title', h('input', { class: 'field', value: t.title, required: true, autofocus: true, oninput: (e) => set('title')(e.target.value) })),
+    h('div', { class: 'grid gap-2' }, h('span', { class: 'label' }, 'Description'), editor.root),
+    h('div', { class: 'grid sm:grid-cols-2 gap-4' },
+      labelled('Priority', select(PRIORITIES, t.priority, set('priority'))),
+      labelled('Due date', h('input', { class: 'field', type: 'date', value: t.due, oninput: (e) => set('due')(e.target.value) })),
+      labelled('Label', h('input', { class: 'field', value: t.label, maxlength: 24, oninput: (e) => set('label')(e.target.value) }))),
+    h('div', { class: 'flex justify-end gap-2' },
+      button('Cancel', () => close(), { kind: 'btn-quiet' }),
+      button('Add card', null, { type: 'submit', kind: 'btn-solid' }))));
+  setTimeout(() => editor.focus(), 60);
 }
 
 export function tasks(root) {
-  const redraw = (focusNew = false) => {
-    const active = root.contains(document.activeElement) ? document.activeElement : null;
-    const field = focusNew ? 'title' : active?.dataset.new ?? (active?.type === 'submit' ? 'title' : null);
+  const redraw = () => {
     const left = root.querySelector('[data-board]')?.scrollLeft || 0;
     root.replaceChildren(h('div', { class: 'max-w-[96rem] mx-auto px-5 lg:px-7 py-8 grid gap-6' },
       h('h1', { class: 'text-3xl font-semibold' }, 'Tasks'),
       h('div', { 'data-board': true, class: 'grid gap-(--gap) grid-cols-[repeat(4,minmax(16rem,1fr))] overflow-x-auto pb-3' }, STATUSES.map((s) => column(s, redraw)))));
     root.querySelector('[data-board]').scrollLeft = left;
-    if (field && adding) root.querySelector(`[data-new="${adding.title ? field : 'title'}"]`)?.focus();
   };
   redraw();
   const off = store.on((name) => { if (name === 'tasks') redraw(); });
-  return () => { off(); adding = null; };
+  return () => off();
 }

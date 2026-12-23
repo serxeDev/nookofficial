@@ -330,17 +330,60 @@ export function createRoom(container) {
 
   // Camera: drag to look around, within the open sides of the room.
   const orbit = { az: 0.68, el: 0.46, tAz: 0.68, tEl: 0.46 };
+  /** Zoom, where 1 is the usual view. Below 1 moves closer in. */
+  const zoom = { v: 1, t: 1 };
+  const ZOOM_MIN = 0.4, ZOOM_MAX = 2;
   const centre = new THREE.Vector3(-0.05, 1.12, -0.05);
   let shown = false, still = false, drag = null, last = 0, time = 0, paintedAt = -1, dirty = true;
   const el = renderer.domElement;
-  el.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; el.setPointerCapture(e.pointerId); });
+  /** Every finger on the canvas, so a pinch can be measured. */
+  const pointers = new Map();
+  let pinch = null;
+
+  /** Moves the zoom, keeping it inside the allowed range. */
+  const setZoom = (value) => {
+    zoom.t = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value));
+    dirty = true;
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom.t };
+      drag = null; // A pinch is a zoom, not a look around
+    } else {
+      drag = { x: e.clientX, y: e.clientY };
+    }
+    el.setPointerCapture(e.pointerId);
+  });
   el.addEventListener('pointermove', (e) => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch.d > 0) setZoom(pinch.z * (d / pinch.d));
+      return;
+    }
     if (!drag) return;
     orbit.tAz = Math.min(1.25, Math.max(0.15, orbit.tAz - (e.clientX - drag.x) * 0.005));
     orbit.tEl = Math.min(0.95, Math.max(0.16, orbit.tEl + (e.clientY - drag.y) * 0.004));
     drag = { x: e.clientX, y: e.clientY };
   });
-  for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { drag = null; });
+  for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (pointers.size === 0) drag = null;
+  });
+
+  // The wheel zooms in and out.
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    setZoom(zoom.t * (1 - e.deltaY * 0.0015));
+  }, { passive: false });
+
+  // A double click goes back to the usual view.
+  el.addEventListener('dblclick', () => setZoom(1));
 
   function resize() {
     const w = container.clientWidth, hgt = container.clientHeight;
@@ -355,8 +398,10 @@ export function createRoom(container) {
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.25); last = now;
     orbit.az += (orbit.tAz - orbit.az) * 0.15; orbit.el += (orbit.tEl - orbit.el) * 0.15;
+    zoom.v += (zoom.t - zoom.v) * 0.15;
     const turning = Math.abs(orbit.tAz - orbit.az) + Math.abs(orbit.tEl - orbit.el) > 0.0005;
-    if (still && !dirty && !turning) return;
+    const moving = Math.abs(zoom.t - zoom.v) > 0.0005;
+    if (still && !dirty && !turning && !moving) return;
     if (!still) time += dt;
     person.update(still ? 0 : dt, time);
     chair.rotation.y = person.chairAngle;
@@ -369,7 +414,8 @@ export function createRoom(container) {
       bulbs.forEach((b, i) => { b.emissiveIntensity = 1.8 + Math.sin(time * 1.3 + i * 1.9) * 0.6; });
     }
     const half = Math.tan(THREE.MathUtils.degToRad(11));
-    const dist = Math.max(7.4 / 2 / half, 9 / 2 / half / camera.aspect);
+    // A smaller zoom moves the camera closer, so the room fills more of the screen.
+    const dist = Math.max(7.4 / 2 / half, 9 / 2 / half / camera.aspect) * zoom.v;
     camera.position.set(Math.sin(orbit.az) * Math.cos(orbit.el), Math.sin(orbit.el), Math.cos(orbit.az) * Math.cos(orbit.el)).multiplyScalar(dist).add(centre);
     camera.lookAt(centre);
     renderer.render(scene, camera);
@@ -404,6 +450,14 @@ export function createRoom(container) {
       scenery = o.view; outside.color.set(GLOW[o.view][0]); outside.intensity = GLOW[o.view][1];
       person.customise(o); dirty = true;
     },
+    /** Moves the camera closer in. */
+    zoomIn() { setZoom(zoom.t * 0.8); },
+    /** Moves the camera back. */
+    zoomOut() { setZoom(zoom.t * 1.25); },
+    /** The zoom level, where one is the usual view. */
+    get zoomLevel() { return zoom.t; },
+    /** Puts the view back to how it started. */
+    resetZoom() { setZoom(1); },
     /** Frees the WebGL context, so the page does not hold on to a heavy room. */
     dispose() {
       renderer.setAnimationLoop(null);

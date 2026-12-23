@@ -28,3 +28,26 @@ export function fromText(text = '') {
   for (const line of text.split('\n')) { const d = document.createElement('div'); d.append(line || document.createElement('br')); box.append(d); }
   return box.innerHTML;
 }
+
+const HAS_TAG = /<\/?[a-z][\s\S]*>/i;
+
+/** Is this plain text, or markup that has already been written? */
+const isMarkup = (text) => HAS_TAG.test(text);
+
+/**
+ * Turns a stored description into safe HTML. Plain text keeps its line breaks,
+ * and anything with a tag in it is treated as markup. Only the tags on the
+ * allow-list survive, so nothing dangerous can be stored or shown.
+ */
+export function toHtml(text = '') {
+  const raw = String(text ?? '');
+  if (!raw) return '';
+  return sanitise(isMarkup(raw) ? raw : fromText(raw), true);
+}
+
+/** The same, as a fragment ready to put on the page. */
+export function toFragment(text = '') {
+  const raw = String(text ?? '');
+  if (!raw) return document.createDocumentFragment();
+  return sanitise(isMarkup(raw) ? raw : fromText(raw));
+}
