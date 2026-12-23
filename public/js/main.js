@@ -2,7 +2,6 @@ import { store, initStore, auth } from './store.js';
 import { h, icon, iconButton, toast } from './ui.js';
 import { setDither } from './dither.js';
 import { timer } from './timer.js';
-import { login } from './pages/login.js';
 import { landing } from './pages/landing.js';
 import { dashboard } from './pages/dashboard.js';
 import { tasks } from './pages/tasks.js';
@@ -62,14 +61,8 @@ function route() {
     return;
   }
   if (!store.user) {
-    current = 'login';
-    document.body.classList.remove('on-pomodoro');
-    setDither({ target: [0.78, 0.35], fill: 0.5 });
-    document.title = 'Sign in to Nook';
-    app.replaceChildren();
-    cleanup = login(app);
-    placeRoom();
-    return;
+    // No account is needed: the work lives in this browser, so Nook opens.
+    store.user = { name: 'You', local: true };
   }
   const wanted = location.hash.slice(2);
   current = PAGES[wanted] ? wanted : store.prefs.settings.startPage;
@@ -108,6 +101,8 @@ async function placeRoom() {
   const visible = store.user && current !== 'landing' && (full || (store.prefs.room.follow && current !== 'login'));
   dock.hidden = !visible;
   dock.className = full ? 'full' : 'mini';
+  // Only the big room on the timer page can be zoomed.
+  room?.setZoomable(full);
   if (visible && !room) {
     const shown = loader('Building your room');
     try {

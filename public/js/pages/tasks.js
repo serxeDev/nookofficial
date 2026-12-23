@@ -5,7 +5,6 @@ import { toFragment } from './rich-text.js';
 
 export const STATUSES = [['todo', 'To do'], ['doing', 'In progress'], ['review', 'Review'], ['done', 'Done']];
 const PRIORITIES = [['high', 'High'], ['normal', 'Normal'], ['low', 'Low']];
-const MAX_DESCRIPTION = 140;
 const place = (t) => t.order ?? t.createdAt;
 const statusPatch = (status) => ({ status, doneAt: status === 'done' ? Date.now() : null });
 
@@ -29,28 +28,26 @@ export function taskDialog(task) {
   modal('Edit task', (close) => h('form', { class: 'grid gap-4', onsubmit(e) {
     e.preventDefault();
     if (!t.title.trim()) return;
-    update('tasks', t.id, { title: t.title.trim(), details: details.trim(), priority: t.priority, due: t.due, label: t.label.trim(), ...(t.status !== task.status ? statusPatch(t.status) : {}) });
+    update('tasks', t.id, { title: t.title.trim(), details: details.trim(), priority: t.priority, due: t.due, ...(t.status !== task.status ? statusPatch(t.status) : {}) });
     close();
   } },
-  labelled('Title', h('input', { class: 'field', value: t.title, required: true, oninput: (e) => set('title')(e.target.value) })),
+    labelled('Title', h('input', { class: 'field', value: t.title, required: true, placeholder: 'What needs doing?', oninput: (e) => set('title')(e.target.value) })),
     h('div', { class: 'grid gap-2' }, h('span', { class: 'label' }, 'Description'), editor.root),
-  h('div', { class: 'grid sm:grid-cols-2 gap-4' },
-    labelled('Column', select(STATUSES, t.status, set('status'))),
-    labelled('Priority', select(PRIORITIES, t.priority, set('priority'))),
-    labelled('Due date', h('input', { class: 'field', type: 'date', value: t.due, oninput: (e) => set('due')(e.target.value) })),
-    labelled('Label', h('input', { class: 'field', value: t.label, maxlength: 24, oninput: (e) => set('label')(e.target.value) }))),
-  h('div', { class: 'flex justify-between gap-2 mt-2' },
-    button('Delete', async () => {
-      if (store.prefs.settings.confirmDelete && !(await ask('Delete this task?', `"${task.title}" will be gone for good.`, 'Delete task'))) return;
-      remove('tasks', t.id); close();
-    }, { kind: 'btn-quiet -ml-3', ico: 'trash' }),
-    button('Save task', null, { type: 'submit', kind: 'btn-solid' }))));
+    h('div', { class: 'grid sm:grid-cols-2 gap-4' },
+      labelled('Column', select(STATUSES, t.status, set('status'))),
+      labelled('Priority', select(PRIORITIES, t.priority, set('priority'))),
+      labelled('Due date', h('input', { class: 'field', type: 'date', value: t.due, oninput: (e) => set('due')(e.target.value) }))),
+    h('div', { class: 'flex justify-between gap-2 mt-2' },
+      button('Delete', async () => {
+        if (store.prefs.settings.confirmDelete && !(await ask('Delete this task?', `"${task.title}" will be gone for good.`, 'Delete task'))) return;
+        remove('tasks', t.id); close();
+      }, { kind: 'btn-quiet -ml-3', ico: 'trash' }),
+      button('Save task', null, { type: 'submit', kind: 'btn-solid' }))));
 }
 
 const card = (t) => {
   const extras = [
     t.priority !== 'normal' && priority(t.priority),
-    t.label && h('span', { class: 'px-2 py-0.5 rounded-full border border-line text-soft truncate' }, t.label),
     t.due && h('span', { class: `ml-auto whitespace-nowrap ${t.due < isoDay() && t.status !== 'done' ? 'font-bold text-fg' : ''}` }, dayLabel(t.due)),
   ].filter(Boolean);
   return h('button', { type: 'button', 'data-id': t.id, class: 'card !p-4 text-left grid gap-1.5 w-full select-none cursor-grab hover:border-white/40', onclick: () => { if (!dragged) taskDialog(t); }, onpointerdown: (e) => startDrag(e, t.id), oncontextmenu: (e) => { if (dragged) e.preventDefault(); } },
@@ -147,7 +144,7 @@ function column([status, name], redraw) {
 
 /** Opens the window for a new card, with room for a long description. */
 function newTaskDialog(status) {
-  const t = { title: '', label: '', due: '', priority: 'normal' };
+  const t = { title: '', due: '', priority: 'normal' };
   const set = (k) => (v) => { t[k] = v; };
   let details = '';
   const editor = richField({
@@ -159,15 +156,14 @@ function newTaskDialog(status) {
     e.preventDefault();
     const title = t.title.trim();
     if (!title) return;
-    add('tasks', { title, details: details.trim(), ...statusPatch(status), priority: t.priority, due: t.due, label: t.label.trim(), order: Date.now() });
+    add('tasks', { title, details: details.trim(), ...statusPatch(status), priority: t.priority, due: t.due, order: Date.now() });
     close();
   } },
-    labelled('Title', h('input', { class: 'field', value: t.title, required: true, autofocus: true, oninput: (e) => set('title')(e.target.value) })),
+    labelled('Title', h('input', { class: 'field', value: t.title, required: true, autofocus: true, placeholder: 'What needs doing?', oninput: (e) => set('title')(e.target.value) })),
     h('div', { class: 'grid gap-2' }, h('span', { class: 'label' }, 'Description'), editor.root),
     h('div', { class: 'grid sm:grid-cols-2 gap-4' },
       labelled('Priority', select(PRIORITIES, t.priority, set('priority'))),
-      labelled('Due date', h('input', { class: 'field', type: 'date', value: t.due, oninput: (e) => set('due')(e.target.value) })),
-      labelled('Label', h('input', { class: 'field', value: t.label, maxlength: 24, oninput: (e) => set('label')(e.target.value) }))),
+      labelled('Due date', h('input', { class: 'field', type: 'date', value: t.due, oninput: (e) => set('due')(e.target.value) }))),
     h('div', { class: 'flex justify-end gap-2' },
       button('Cancel', () => close(), { kind: 'btn-quiet' }),
       button('Add card', null, { type: 'submit', kind: 'btn-solid' }))));

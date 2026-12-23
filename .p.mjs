@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 const chrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const port = 9400;
+const port = 9430;
 const child = spawn(chrome, ["--headless=new","--disable-gpu","--no-sandbox","--hide-scrollbars",`--remote-debugging-port=${port}`,"--window-size=1440,900","about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let wsUrl;
@@ -19,24 +19,28 @@ ws.onmessage = (e) => {
 };
 const send = (method, params = {}) => new Promise((ok) => { const n = ++id; pend.set(n, ok); ws.send(JSON.stringify({ id: n, method, params })); });
 await send("Page.enable"); await send("Runtime.enable");
+// No account needed: the app should open on the dashboard with no prompt.
 await send("Page.navigate", { url: "http://localhost:3000/#/tasks" });
 await sleep(7000);
-// Open the "Add a card" modal.
 const r = await send("Runtime.evaluate", { returnByValue: true, awaitPromise: true, expression: `(async () => {
-  const btns = [...document.querySelectorAll("button")].filter((b) => b.textContent.includes("Add a card"));
-  btns[0].click();
-  await new Promise((r) => setTimeout(r, 500));
-  const dlg = document.querySelector("dialog");
-  return JSON.stringify({
-    opened: !!dlg,
-    title: dlg?.querySelector("h2")?.textContent,
-    tools: [...dlg.querySelectorAll(".rich-tools button")].map((b) => b.getAttribute("aria-label")),
-    area: !!dlg.querySelector(".rich-area"),
-    fields: [...dlg.querySelectorAll("input,select")].map((f) => f.getAttribute("aria-label") || f.type),
-  });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const out = {};
+  out.pageTitle = document.title;
+  out.hasPrompt = !!document.querySelector("main.min-h-dvh.grid.place-items-center");
+  // New card modal
+  [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Add a card")).click();
+  await wait(500);
+  let dlg = document.querySelector("dialog");
+  out.newCard = { title: dlg.querySelector("h2")?.textContent, placeholder: dlg.querySelector("input")?.getAttribute("placeholder"), fields: [...dlg.querySelectorAll(".label")].map((l) => l.textContent) };
+  dlg.close();
+  await wait(300);
+  // Zoom on the corner room should be off; on the timer page it is on.
+  const { getRoom } = await import("/js/room-hold.js");
+  out.zoomBefore = getRoom()?.zoomLevel;
+  return JSON.stringify(out);
 })()` });
-console.log("MODAL:", r.result.value);
-const shot = await send("Page.captureScreenshot", { format: "png" });
-writeFileSync(".shot-modal.png", Buffer.from(shot.data, "base64"));
+console.log("STATE:", r.result.value);
 console.log("ERRORS:", logs.join(" | ") || "(none)");
+const shot = await send("Page.captureScreenshot", { format: "png" });
+writeFileSync(".shot-final.png", Buffer.from(shot.data, "base64"));
 ws.close(); child.kill(); process.exit(0);

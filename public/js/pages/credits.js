@@ -16,7 +16,7 @@ export const versionLabel = () => `V${store.version || '1.0.0'}`;
 export const DEVELOPER_URL = 'https://serxe.dev';
 
 /** The page for this app on the maker's site. */
-export const APP_URL = 'https://appbuildersph.com/apps/nook';
+export const APP_URL = 'https://appbuildersph.com/apps/nook-task-management-app';
 
 /** The small round picture of the developer, which opens their site. */
 const avatar = () => h('a', { href: DEVELOPER_URL, target: '_blank', rel: 'noopener noreferrer', class: 'credit-avatar-link', title: 'serxe.dev', 'aria-label': 'Serxe, the developer' },

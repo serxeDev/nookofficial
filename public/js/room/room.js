@@ -333,6 +333,8 @@ export function createRoom(container) {
   /** Zoom, where 1 is the usual view. Below 1 moves closer in. */
   const zoom = { v: 1, t: 1 };
   const ZOOM_MIN = 0.4, ZOOM_MAX = 2;
+  /** Only the big room on the timer page can be zoomed. */
+  let zoomable = false;
   const centre = new THREE.Vector3(-0.05, 1.12, -0.05);
   let shown = false, still = false, drag = null, last = 0, time = 0, paintedAt = -1, dirty = true;
   const el = renderer.domElement;
@@ -348,7 +350,7 @@ export function createRoom(container) {
 
   el.addEventListener('pointerdown', (e) => {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 2) {
+    if (pointers.size === 2 && zoomable) {
       const [a, b] = [...pointers.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom.t };
       drag = null; // A pinch is a zoom, not a look around
@@ -376,14 +378,15 @@ export function createRoom(container) {
     if (pointers.size === 0) drag = null;
   });
 
-  // The wheel zooms in and out.
+  // The wheel zooms in and out, but only on the big room.
   el.addEventListener('wheel', (e) => {
+    if (!zoomable) return;
     e.preventDefault();
     setZoom(zoom.t * (1 - e.deltaY * 0.0015));
   }, { passive: false });
 
   // A double click goes back to the usual view.
-  el.addEventListener('dblclick', () => setZoom(1));
+  el.addEventListener('dblclick', () => { if (zoomable) setZoom(1); });
 
   function resize() {
     const w = container.clientWidth, hgt = container.clientHeight;
@@ -451,13 +454,19 @@ export function createRoom(container) {
       person.customise(o); dirty = true;
     },
     /** Moves the camera closer in. */
-    zoomIn() { setZoom(zoom.t * 0.8); },
+    zoomIn() { if (zoomable) setZoom(zoom.t * 0.8); },
     /** Moves the camera back. */
-    zoomOut() { setZoom(zoom.t * 1.25); },
+    zoomOut() { if (zoomable) setZoom(zoom.t * 1.25); },
     /** The zoom level, where one is the usual view. */
     get zoomLevel() { return zoom.t; },
     /** Puts the view back to how it started. */
     resetZoom() { setZoom(1); },
+    /** Zooming only works on the big room on the timer page. */
+    setZoomable(v) {
+      if (v === zoomable) return;
+      zoomable = v;
+      if (!v) setZoom(1);
+    },
     /** Frees the WebGL context, so the page does not hold on to a heavy room. */
     dispose() {
       renderer.setAnimationLoop(null);
