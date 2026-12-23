@@ -82,7 +82,7 @@ function route() {
       h('a', { href: '#/dashboard', class: 'font-dots font-black text-2xl', 'aria-label': 'Nook, dashboard' }, 'nook'),
       wide.matches && nav,
       h('div', { class: 'flex items-center gap-1' }, chip,
-        iconButton('out', 'Clear this device and start again', () => auth.signOut().catch((e) => toast(e.message))),
+        iconButton('out', 'Clear this device and start again', () => auth.signOut().catch((e) => toast(e.message))))),
     main, wide.matches ? '' : nav);
   const paintChip = () => {
     const live = timer.state.running || timer.state.remaining < timer.length();

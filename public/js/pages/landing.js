@@ -14,7 +14,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { title: 'Sign in, or do not', body: 'Make an account with an emailed code, sign in with Google, or just use Nook on this device. No account means the data stays in your browser.' },
+  { title: 'Open it and start', body: 'There is no account to make. Everything lives in your browser, so Nook opens the moment you press the button.' },
   { title: 'Gather your work', body: 'Tasks on the board, notes on paper, links in groups. Everything sits in the same place, and it saves as you type.' },
   { title: 'Start a focus session', body: 'Press start and the room wakes up. The dots fill as the session goes on, and the focus minutes land on your week.' },
   { title: 'Take it with you', body: 'Everything syncs to your account. Export a backup whenever you like, and import it on another computer in one step.' },
@@ -22,7 +22,7 @@ const STEPS = [
 
 const FAQS = [
   { q: 'Do I need an account?', a: 'No. "Use on this device" opens Nook straight away and keeps everything in your browser. An account is what lets your work follow you to another device.' },
-  { q: 'Where is my data kept?', a: 'On your device when you use it locally, and in your own Firebase project when you sign in. Nothing is sent anywhere else.' },
+  { q: 'Where is my data kept?', a: 'In this browser, on this device. Nothing is sent to any server, and no account is needed.' },
   { q: 'Does it work on a phone?', a: 'Yes. On small screens the navigation moves to the bottom of the screen and the room shrinks into a corner.' },
   { q: 'Can I use it without a connection?', a: 'Yes, for anything already on your device. The timer, the board and the room all run offline.' },
   { q: 'How do I move my work to another computer?', a: 'Export a backup from Settings. It writes one JSON file. Import that file on the other machine and everything is back.' },
