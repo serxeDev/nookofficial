@@ -42,10 +42,10 @@ export function landing(root, anchor = '') {
   const roomBox = h('div', { class: 'landing-room', role: 'img', 'aria-label': 'A cozy room with a desk, a bed, a lamp and a cat' });
   let room = null;
 
-  const open = { href: '#/dashboard', label: store.user ? 'Open your dashboard' : 'Open Nook' };
+  const open = { href: '/dashboard', label: store.user ? 'Open your dashboard' : 'Open Nook' };
   const second = store.user
-    ? { href: '#/settings', label: 'Back up your data' }
-    : { href: '#/login', label: 'Sign in' };
+    ? { href: '/settings', label: 'Back up your data' }
+    : { href: '/dashboard', label: 'Open Nook' };
 
   const session = h('span', { class: 'landing-session' });
   const paintSession = () => {
@@ -85,12 +85,12 @@ export function landing(root, anchor = '') {
     h('div', { class: 'flex flex-wrap items-center justify-between gap-6' },
       h('div', { class: 'flex items-center gap-4' }, wordmark('span'), h('p', { class: 'text-sm text-muted' }, 'Tasks, notes, links and a room to work in.')),
       h('nav', { class: 'flex flex-wrap gap-4 text-sm' },
-        h('a', { href: '#/dashboard', class: 'text-soft hover:underline' }, 'Dashboard'),
-        h('a', { href: '#/tasks', class: 'text-soft hover:underline' }, 'Tasks'),
-        h('a', { href: '#/notes', class: 'text-soft hover:underline' }, 'Notes'),
-        h('a', { href: '#/links', class: 'text-soft hover:underline' }, 'Links'),
-        h('a', { href: '#/pomodoro', class: 'text-soft hover:underline' }, 'Pomodoro'),
-        h('a', { href: '#/settings', class: 'text-soft hover:underline' }, 'Settings'))),
+        h('a', { href: '/dashboard', class: 'text-soft hover:underline' }, 'Dashboard'),
+        h('a', { href: '/tasks', class: 'text-soft hover:underline' }, 'Tasks'),
+        h('a', { href: '/notes', class: 'text-soft hover:underline' }, 'Notes'),
+        h('a', { href: '/links', class: 'text-soft hover:underline' }, 'Links'),
+        h('a', { href: '/pomodoro', class: 'text-soft hover:underline' }, 'Pomodoro'),
+        h('a', { href: '/settings', class: 'text-soft hover:underline' }, 'Settings'))),
     h('div', { class: 'flex flex-wrap items-center justify-between gap-6 mt-10 pt-8 border-t border-line' },
       h('p', { class: 'text-xs text-muted' }, 'Your data stays yours.'))));
 
@@ -105,13 +105,16 @@ export function landing(root, anchor = '') {
       h('div', { class: 'flex flex-wrap gap-2 mt-8' }, chip('No account needed'), chip('Works offline'), chip('Your data in one file'), chip('Backup and restore'))),
     h('div', { class: 'landing-stage' }, roomBox, session)));
 
+  // The section links scroll down the landing page instead of going to another address.
+  const jump = (id) => (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); };
+
   const header = h('header', { class: 'landing-header' }, h('div', { class: 'landing-wrap flex items-center justify-between gap-6' },
-    wordmark('a', { href: '#/', 'aria-label': 'Nook, home' }),
+    wordmark('a', { href: '/', 'aria-label': 'Nook, home' }),
     h('nav', { class: 'hidden sm:flex items-center gap-6 text-sm' },
-      h('a', { href: '#/#features', class: 'text-soft hover:underline' }, 'Features'),
-      h('a', { href: '#/#how', class: 'text-soft hover:underline' }, 'How it works'),
-      h('a', { href: '#/#faq', class: 'text-soft hover:underline' }, 'FAQ'),
-      h('a', { href: '#/dashboard', class: 'btn' }, 'Open Nook'))));
+      h('a', { href: '#features', class: 'text-soft hover:underline', onclick: jump('features') }, 'Features'),
+      h('a', { href: '#how', class: 'text-soft hover:underline', onclick: jump('how') }, 'How it works'),
+      h('a', { href: '#faq', class: 'text-soft hover:underline', onclick: jump('faq') }, 'FAQ'),
+      h('a', { href: '/dashboard', class: 'btn' }, 'Open Nook'))));
 
   root.replaceChildren(h('div', { class: 'landing page-in' }, header, hero, features, how, faq, footer));
 

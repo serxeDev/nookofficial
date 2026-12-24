@@ -10,6 +10,8 @@ export function settings(root) {
   const draw = () => {
     const s = store.prefs.settings;
     const u = store.prefs.ui;
+    const p = store.prefs.pomodoro;
+    const setP = (k) => (v) => setPrefs('pomodoro', { [k]: v });
     let n = 0;
     const row = (title, note, control) => {
       const id = `s${n++}`;
@@ -44,6 +46,10 @@ export function settings(root) {
       group('Alerts',
         row('Sound volume', 'The chime when a session ends. Set to zero to mute.', slider('volume', () => timer.testSound())),
         row('Desktop notifications', 'Tell me when a session ends, even in another tab.', toggle('notify', notify))),
+      group('Timer',
+        row('Clock size', 'How big the countdown is on the timer page.', segmented([['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']], p.timerSize, setP('timerSize'), 'Clock size')),
+        row('Keep going on its own', 'Move to the next session by yourself, without waiting for a press.', h('input', { type: 'checkbox', role: 'switch', class: 'switch', checked: p.autoPlay,
+          onchange: (e) => setPrefs('pomodoro', { autoPlay: e.target.checked }) }))),
       group('Clicks and hovers',
         row('Interface sounds', 'A soft sound when you press a button or point at one.', h('input', { type: 'checkbox', role: 'switch', class: 'switch', checked: u.on,
           onchange: (e) => { setPrefs('ui', { on: e.target.checked }); if (e.target.checked) playUiSound('click', store.prefs.ui.volume); } })),

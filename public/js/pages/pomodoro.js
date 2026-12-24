@@ -76,7 +76,9 @@ export function pomodoro(root) {
         pick('Time of day', 'light', [['lamp', 'Lamplight'], ['dusk', 'Golden hour'], ['day', 'Daylight']]),
         pick('Window', 'view', [['stars', 'Starry night'], ['rain', 'Rain'], ['snow', 'Snow'], ['sunset', 'Sunset'], ['city', 'City lights']])),
       part('Timer', h('div', { class: 'grid grid-cols-2 gap-x-3 gap-y-2' }, num('focus', 'Focus (min)', 180), num('short', 'Short break (min)', 60), num('long', 'Long break (min)', 120), num('every', 'Sessions per round', 12)),
-        toggle('Start breaks by themselves', p.autoBreak, (v) => setPrefs('pomodoro', { autoBreak: v })), toggle('Start focus by itself', p.autoFocus, (v) => setPrefs('pomodoro', { autoFocus: v }))),
+        toggle('Start breaks by themselves', p.autoBreak, (v) => setPrefs('pomodoro', { autoBreak: v })), toggle('Start focus by itself', p.autoFocus, (v) => setPrefs('pomodoro', { autoFocus: v })),
+        toggle('Keep going on its own', p.autoPlay, (v) => setPrefs('pomodoro', { autoPlay: v })),
+        labelled('Clock size', select([['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']], p.timerSize, (v) => setPrefs('pomodoro', { timerSize: v })))),
       part('Room', colours('wall'), colours('floor'), colours('bed'), colours('rug')),
       part('Character', colours('top'), colours('skin'), colours('hair'), pick('Hairstyle', 'hairStyle', [['bob', 'Bob'], ['short', 'Short'], ['bun', 'Bun'], ['long', 'Long']])),
       part('Decorations', h('div', { class: 'grid grid-cols-3 gap-x-8 gap-y-3' }, ITEMS.map(([k, name]) => toggle(name, r[k], room(k)))), toggle('Small room on other pages', r.follow, room('follow'))));
@@ -103,16 +105,23 @@ export function pomodoro(root) {
   const zoomIn = iconButton('plus', 'Zoom in on the room', () => getRoom()?.zoomIn(), '!w-10 min-h-10');
   const zoomOut = iconButton('minus', 'Zoom out of the room', () => getRoom()?.zoomOut(), '!w-10 min-h-10');
   const zoomReset = iconButton('reset', 'Put the room back to its usual view', () => getRoom()?.resetZoom(), '!w-10 min-h-10');
-  const zoomRow = h('div', { class: 'flex items-center gap-1.5', role: 'group', 'aria-label': 'Room zoom' },
-    zoomOut, zoomReset, zoomIn);
+  const restart = iconButton('reset', 'Start this session over', timer.reset, '!w-10 min-h-10');
+
+  // These sit on the left, over the room, so they are away from the clock.
+  const roomTools = h('div', { class: 'pomo-tools', role: 'group', 'aria-label': 'Room and session controls' },
+    restart, zoomOut, zoomReset, zoomIn);
+
+  // The clock can be made bigger, for when it is on a screen across the room.
+  const SIZES = { small: '4rem', medium: '6rem', large: '8rem', huge: '11rem' };
+  const applySize = () => { time.style.setProperty('--pomo-size', SIZES[store.prefs.pomodoro.timerSize] || SIZES.huge); };
 
   root.replaceChildren(h('div', { class: 'pomo' }, h('div', { class: 'flex flex-col gap-5' },
     h('h1', { class: 'sr-only' }, 'Pomodoro'), h('div', { class: 'flex items-center gap-2' }, modes, gear), time, h('div', { class: 'dots-track shrink-0' }, bar), status,
-    h('div', { class: 'flex gap-2' }, play, iconButton('reset', 'Start this session over', timer.reset, '!w-12 min-h-12'), iconButton('skip', 'Skip to the next session', timer.skip, '!w-12 min-h-12')),
-    zoomRow,
-    working)));
+    h('div', { class: 'flex gap-2' }, play, iconButton('skip', 'Skip to the next session', timer.skip, '!w-12 min-h-12')),
+    working)), roomTools);
+  applySize();
   paint(); drawWorking(); showTray(trayOpen);
   const offTimer = timer.on(paint);
-  const offStore = store.on((name) => { if (name === 'tasks' || name === 'sessions') drawWorking(); if (name === 'prefs') paint(); });
+  const offStore = store.on((name) => { if (name === 'tasks' || name === 'sessions') drawWorking(); if (name === 'prefs') { paint(); applySize(); } });
   return () => { offTimer(); offStore(); removeEventListener('keydown', onKey); document.body.classList.remove('tray-open'); };
 }

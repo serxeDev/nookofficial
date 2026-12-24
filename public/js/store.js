@@ -7,7 +7,7 @@ export const DEFAULTS = {
     dots: true, drift: true, textSize: 'medium', density: 'comfortable', reduceMotion: false,
     startPage: 'dashboard', clock: '12', volume: 60, notify: false, confirmDelete: true,
   },
-  pomodoro: { focus: 25, short: 5, long: 15, every: 4, autoBreak: true, autoFocus: false },
+  pomodoro: { focus: 25, short: 5, long: 15, every: 4, autoBreak: true, autoFocus: false, autoPlay: false, timerSize: 'large' },
   notes: { keySound: 'creamy', keyVolume: 60 },
   ui: { on: false, volume: 50 },
   room: {

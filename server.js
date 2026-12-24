@@ -35,6 +35,13 @@ app.use('/fonts', express.static(path.join(modules, '@fontsource')));
 app.use('/fonts-variable', express.static(path.join(modules, '@fontsource-variable')));
 app.use(express.static(path.join(root, 'public')));
 
+// Every other address is a page of the app, so the same file is sent for all
+// of them. That way the address bar shows /notes rather than /#/notes.
+app.get('/{*splat}', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+  res.sendFile(path.join(root, 'public', 'index.html'));
+});
+
 const port = Number(process.env.PORT) || 3000;
 // Vercel and other hosts reach the app through the network, so listen on every
 // interface there. On your own computer, localhost keeps it to this machine.

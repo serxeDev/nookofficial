@@ -51,7 +51,9 @@ function finish() {
   const longNext = state.round >= p.every;
   const next = wasFocus ? (longNext ? 'long' : 'short') : 'focus';
   if (!wasFocus) state.round = state.mode === 'long' ? 1 : state.round + 1;
-  enter(next, !stale && (wasFocus ? p.autoBreak : p.autoFocus));
+  // Auto play keeps the whole round going without waiting for a press.
+  const auto = p.autoPlay || (wasFocus ? p.autoBreak : p.autoFocus);
+  enter(next, !stale && auto);
   if (stale) return;
   chime(wasFocus ? [659, 523, 392] : [392, 523, 659]);
   const message = wasFocus ? 'Focus session finished. Time for a break.' : 'Break is over. Ready to focus?';

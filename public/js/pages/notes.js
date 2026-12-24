@@ -182,8 +182,17 @@ export function notes(root) {
   document.execCommand('styleWithCSS', false, false);
   let styleOpen = false;
   let id = sessionStorage.getItem('nook:note'), note = null, dirty = null, view = null;
+  let query = '';
   const list = h('div', { class: 'flex lg:grid gap-2 overflow-x-auto lg:overflow-visible pb-2' });
   const editor = h('div', { class: 'min-w-0' });
+  const empty = h('p', { class: 'text-sm text-muted px-3.5 py-3' });
+
+  /** The search box, which shows how many notes match. */
+  const search = h('input', {
+    class: 'field max-w-xs', type: 'search', value: query, placeholder: 'Search notes',
+    'aria-label': 'Search notes', oninput: (e) => { query = e.target.value; drawList(); },
+  });
+  const count = h('span', { class: 'text-sm text-muted tabular-nums' });
 
   const flush = () => { if (!dirty) return; clearTimeout(dirty.timer); const d = dirty; dirty = null; if (store.find('notes', d.id)) update('notes', d.id, d.patch); };
   const change = (patch, wait = 0) => {
@@ -199,8 +208,23 @@ export function notes(root) {
     open(id, true);
   };
 
+  /** The notes that match the search, or all of them when there is no search. */
+  const matching = () => {
+    const all = sorted();
+    const q = query.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter((n) => `${titleOf(n)} ${n.body || ''}`.toLowerCase().includes(q));
+  };
+
   function drawList() {
-    list.replaceChildren(...sorted().map((n) => h('button', {
+    const found = matching();
+    count.textContent = query.trim() ? `${found.length} of ${store.data.notes.length}` : '';
+    if (!found.length) {
+      empty.textContent = store.data.notes.length ? 'No note matches that search.' : 'No notes yet.';
+      list.replaceChildren(empty);
+      return;
+    }
+    list.replaceChildren(...found.map((n) => h('button', {
       type: 'button', 'aria-current': n.id === id ? 'true' : null,
       class: `text-left p-3.5 rounded-xl border w-52 lg:w-full shrink-0 min-w-0 bg-surface ${n.id === id ? 'border-white' : 'border-line hover:border-white/40'}`,
       onclick: () => { flush(); open(n.id); },
@@ -341,7 +365,8 @@ export function notes(root) {
   }
 
   root.replaceChildren(h('div', { class: 'max-w-[84rem] mx-auto px-5 lg:px-7 py-8 grid gap-6' },
-    h('div', { class: 'flex items-center justify-between gap-4' }, h('h1', { class: 'text-3xl font-semibold' }, 'Notes'), button('New note', create, { kind: 'btn-solid', ico: 'plus' })),
+    h('div', { class: 'flex flex-wrap items-center justify-between gap-4' }, h('h1', { class: 'text-3xl font-semibold' }, 'Notes'),
+      h('div', { class: 'flex items-center gap-3' }, count, search, button('New note', create, { kind: 'btn-solid', ico: 'plus' }))),
     h('div', { class: 'grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] items-start' }, list, editor)));
   open(store.find('notes', id) ? id : sorted()[0]?.id || null);
 

@@ -40,7 +40,7 @@ function focusWeek() {
 
 function progressCard() {
   const all = store.data.tasks, count = (s) => all.filter((t) => t.status === s).length;
-  return card('Progress', '#/tasks', 'Open board',
+  return card('Progress', '/tasks', 'Open board',
     h('div', { class: 'dots-track mt-auto' }, h('div', { class: 'dots-fill', style: `width:${all.length ? (count('done') / all.length) * 100 : 0}%` })),
     h('p', { class: 'text-sm text-muted' }, STATUSES.map(([id, name]) => `${count(id)} ${name.toLowerCase()}`).join(', ')));
 }
@@ -69,18 +69,18 @@ export function dashboard(root) {
         h('div', {}, h('h1', { class: 'text-3xl font-semibold' }, hello + first),
           h('p', { class: 'text-soft mt-1' }, new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }))), clock),
       h('div', { class: 'grid gap-(--gap) lg:grid-cols-[1.7fr_1fr]' },
-        card('Next up', '#/tasks', 'All tasks', nextUp()),
+        card('Next up', '/tasks', 'All tasks', nextUp()),
         h('div', { class: 'grid gap-(--gap)' },
           h('section', { class: 'card flex items-center justify-between gap-4', 'aria-label': 'Timer' }, h('div', { class: 'grid gap-2' }, timerLabel, timerText), timerButton),
           progressCard())),
       h('div', { class: 'grid gap-(--gap) md:grid-cols-2 lg:grid-cols-3' },
-        card('Focus this week', '#/pomodoro', 'Open room', focusWeek()),
-        card('Recent notes', '#/notes', 'All notes', recent.length ? recent.map((n) => h('a', {
-          href: '#/notes', onclick: () => sessionStorage.setItem('nook:note', n.id),
+        card('Focus this week', '/pomodoro', 'Open room', focusWeek()),
+        card('Recent notes', '/notes', 'All notes', recent.length ? recent.map((n) => h('a', {
+          href: '/notes', onclick: () => sessionStorage.setItem('nook:note', n.id),
           class: 'block p-4 rounded h-24 overflow-hidden whitespace-pre-line leading-snug',
           style: `background:${n.tone === 'night' ? '#1b1b1b' : '#f4f1ea'};color:${INKS[n.ink][n.tone]};font:${fontOf(n.font).size}px/1.35 "${fontOf(n.font).family}"`,
         }, n.body.slice(0, 160) || 'Empty note')) : h('p', { class: 'text-muted' }, 'Nothing written yet.')),
-        card('Quick links', '#/links', 'Edit groups', groups.length ? h('div', { class: 'grid gap-2' }, groups.map((g) => h('button', {
+        card('Quick links', '/links', 'Edit groups', groups.length ? h('div', { class: 'grid gap-2' }, groups.map((g) => h('button', {
           class: 'btn justify-between w-full', onclick: () => openGroup(g),
         }, h('span', { class: 'truncate' }, g.name), h('span', { class: 'text-muted font-normal' }, `Open ${g.links.length}`)))) : h('p', { class: 'text-muted' }, 'Group the sites you open together and launch them here.')))));
     tick(); paintTimer();

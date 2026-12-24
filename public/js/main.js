@@ -31,10 +31,22 @@ const prefersStill = matchMedia('(prefers-reduced-motion: reduce)');
 /** The dotted background stays faint, so it never fights with the text. */
 const DOT_AMOUNT = 0.25;
 
-/** The landing page is the front door, so it shows before anyone signs in. */
-const isLanding = () => !location.hash || location.hash === '#/' || location.hash.startsWith('#/#');
-/** A section of the landing page to scroll to, like "features". */
-const anchorOf = () => (location.hash.startsWith('#/#') ? location.hash.slice(3) : '');
+/**
+ * The pages are real addresses, so the address bar shows /notes rather than
+ * /#/notes. The landing page is the front door.
+ */
+const PAGES_LIST = Object.keys(PAGES);
+const pageOf = () => {
+  const path = location.pathname.replace(/^\/+|\/+$/g, '');
+  return PAGES_LIST.includes(path) ? path : '';
+};
+const isLanding = () => !pageOf();
+/** Goes to a page without leaving the app. */
+const go = (path) => {
+  if (location.pathname === `/${path}`) return;
+  history.pushState(null, '', `/${path}`);
+  route();
+};
 
 function applySettings() {
   const s = store.prefs.settings;
@@ -56,7 +68,7 @@ function route() {
     document.body.classList.remove('on-pomodoro');
     document.title = 'Nook, a quiet corner for your work';
     app.replaceChildren();
-    cleanup = landing(app, anchorOf());
+    cleanup = landing(app);
     dock.hidden = true;
     return;
   }
@@ -64,16 +76,15 @@ function route() {
     // No account is needed: the work lives in this browser, so Nook opens.
     store.user = { name: 'You', local: true };
   }
-  const wanted = location.hash.slice(2);
-  current = PAGES[wanted] ? wanted : store.prefs.settings.startPage;
+  current = pageOf();
   const page = PAGES[current];
   const nav = h('nav', { class: `nav ${wide.matches ? 'flex gap-1' : 'bottom-nav'}`, 'aria-label': 'Main' },
-    Object.entries(PAGES).map(([id, p]) => h('a', { href: `#/${id}`, 'aria-current': id === current ? 'page' : null }, icon(p.ico), p.label)));
-  const chip = h('a', { href: '#/pomodoro', class: 'font-dots font-black text-xl tabular-nums px-2', 'aria-label': 'Open the timer' });
+    Object.entries(PAGES).map(([id, p]) => h('a', { href: `/${id}`, 'aria-current': id === current ? 'page' : null, onclick: (e) => { e.preventDefault(); go(id); } }, icon(p.ico), p.label)));
+  const chip = h('a', { href: '/pomodoro', class: 'font-dots font-black text-xl tabular-nums px-2', 'aria-label': 'Open the timer', onclick: (e) => { e.preventDefault(); go('pomodoro'); } });
   const main = h('main', { id: 'main', class: 'page-in' });
   app.replaceChildren(
     h('header', { class: 'h-16 px-5 lg:px-7 flex items-center justify-between gap-4 border-b border-line bg-bg/85' },
-      h('a', { href: '#/dashboard', class: 'font-dots font-black text-2xl', 'aria-label': 'Nook, dashboard' }, 'nook'),
+      h('a', { href: '/dashboard', class: 'font-dots font-black text-2xl', 'aria-label': 'Nook, dashboard', onclick: (e) => { e.preventDefault(); go('dashboard'); } }, 'nook'),
       wide.matches && nav,
       h('div', { class: 'flex items-center gap-1' }, chip,
         iconButton('out', 'Clear this device and start again', () => auth.signOut().catch((e) => toast(e.message))))),
@@ -134,11 +145,9 @@ installUiSounds(() => store.prefs.ui);
 store.onAuth((user) => {
   applySettings();
   if (!user) timer.reset();
-  // Signing in from the landing page goes straight to the app.
-  if (user && isLanding()) { location.hash = '#/dashboard'; return; }
   route();
 });
-addEventListener('hashchange', route);
+addEventListener('popstate', route);
 wide.addEventListener('change', route);
 prefersStill.addEventListener('change', applySettings);
 

@@ -5,7 +5,7 @@ Node.js + Express, plain JavaScript, Tailwind CSS and three.js.
 
 Everything is kept in the browser. There is no account and no server-side database, so nothing is sent anywhere.
 
-Open http://localhost:3000 for the landing page, and `#/dashboard` for the app itself.
+Open http://localhost:3000 for the landing page. The app pages have real addresses, so `/notes` is the notes page and the back button works as you would expect.
 
 ## Run it
 
@@ -15,6 +15,10 @@ Open http://localhost:3000 for the landing page, and `#/dashboard` for the app i
 Open http://localhost:3000. Use `npm run dev` while editing; it rebuilds styles and restarts the server.
 
 Run the tests with `npm test`.
+
+## The timer
+
+The timer page has a clock you can make bigger, from Small to Huge, in Settings or in the room tray. *Keep going on its own* moves to the next session without waiting for a press. The room can be zoomed with the wheel, a pinch, or the buttons in the corner.
 
 ## Deploying to Vercel
 
@@ -64,6 +68,7 @@ The front door at `/` has a hero with the live 3D room, then features, how it wo
 - `public/js/data-io.js`: the backup file format, with no DOM in it
 - `public/js/pages/data.js`: export and import buttons
 - `public/js/pages/landing.js`: the landing page
+- `public/js/pages/sitter.js`: the person with the laptop, in the questions
 - `public/js/loader.js`: the loading overlay
 - `public/js/quotes.js`: the quotes on the loading screen
 - `public/js/ui-sounds.js`: click and hover sounds
