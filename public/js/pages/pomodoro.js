@@ -109,7 +109,7 @@ export function pomodoro(root) {
   root.replaceChildren(h('div', { class: 'pomo' }, h('div', { class: 'flex flex-col gap-5' },
     h('h1', { class: 'sr-only' }, 'Pomodoro'), h('div', { class: 'flex items-center gap-2' }, modes, gear), time, h('div', { class: 'dots-track shrink-0' }, bar), status,
     h('div', { class: 'flex gap-2' }, play,
-      h('button', { type: 'button', class: 'btn btn-quiet !min-h-12 !px-3 text-sm', onclick: timer.reset }, 'Start over'),
+      iconButton('undo', 'Start this session over', timer.reset, '!w-12 min-h-12'),
       iconButton('skip', 'Skip to the next session', timer.skip, '!w-12 min-h-12')),
     working)));
   applySize();
