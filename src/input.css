@@ -169,9 +169,6 @@ html[data-density="compact"] { --pad: .8rem; --gap: .6rem; }
   .pomo { height: calc(100dvh - var(--nav-h)); padding: 1.5rem var(--edge-right-lg) 1rem; display: flex; justify-content: flex-end; pointer-events: none; }
   .pomo > * { pointer-events: auto; width: 26rem; overflow-y: auto; scrollbar-width: none; padding: 4px; }
   .pomo-time { font-size: var(--pomo-size, 7rem); }
-  /* The room controls sit on the left, over the room, away from the clock. */
-  .pomo-tools { position: fixed; left: 1.5rem; bottom: 1.5rem; z-index: 4; display: flex; align-items: center; gap: .4rem; padding: .35rem; border-radius: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--card-border); backdrop-filter: blur(8px); }
-  .pomo-tools .btn-icon { width: 2.5rem; height: 2.5rem; }
   body.tray-open .pomo { height: calc(100dvh - var(--nav-h) - var(--tray-h)); }
 
   /* Room and timer options: one row that scrolls sideways, with the room still in view above it. */

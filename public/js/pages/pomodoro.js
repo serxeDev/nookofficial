@@ -1,7 +1,6 @@
 import { store, setPrefs } from '../store.js';
 import { h, icon, iconButton, labelled, select, segmented, isoDay, plural } from '../ui.js';
 import { timer } from '../timer.js';
-import { getRoom } from '../room-hold.js';
 
 let trayOpen = false;
 const COLOURS = {
@@ -101,15 +100,7 @@ export function pomodoro(root) {
   const onKey = (e) => { if (e.key === 'Escape' && trayOpen) { showTray(false); gear.focus(); } };
   addEventListener('keydown', onKey);
 
-  // Zoom buttons for the room: the wheel and a pinch work too, but these help on a touch screen.
-  const zoomIn = iconButton('plus', 'Zoom in on the room', () => getRoom()?.zoomIn(), '!w-10 min-h-10');
-  const zoomOut = iconButton('minus', 'Zoom out of the room', () => getRoom()?.zoomOut(), '!w-10 min-h-10');
-  const zoomReset = iconButton('reset', 'Put the room back to its usual view', () => getRoom()?.resetZoom(), '!w-10 min-h-10');
-  const restart = iconButton('reset', 'Start this session over', timer.reset, '!w-10 min-h-10');
-
-  // These sit on the left, over the room, so they are away from the clock.
-  const roomTools = h('div', { class: 'pomo-tools', role: 'group', 'aria-label': 'Room and session controls' },
-    restart, zoomOut, zoomReset, zoomIn);
+  // The room is zoomed with the mouse wheel or a pinch, so it needs no buttons of its own.
 
   // The clock can be made bigger, for when it is on a screen across the room.
   const SIZES = { small: '4rem', medium: '6rem', large: '8rem', huge: '11rem' };
@@ -117,8 +108,10 @@ export function pomodoro(root) {
 
   root.replaceChildren(h('div', { class: 'pomo' }, h('div', { class: 'flex flex-col gap-5' },
     h('h1', { class: 'sr-only' }, 'Pomodoro'), h('div', { class: 'flex items-center gap-2' }, modes, gear), time, h('div', { class: 'dots-track shrink-0' }, bar), status,
-    h('div', { class: 'flex gap-2' }, play, iconButton('skip', 'Skip to the next session', timer.skip, '!w-12 min-h-12')),
-    working)), roomTools);
+    h('div', { class: 'flex gap-2' }, play,
+      h('button', { type: 'button', class: 'btn btn-quiet !min-h-12 !px-3 text-sm', onclick: timer.reset }, 'Start over'),
+      iconButton('skip', 'Skip to the next session', timer.skip, '!w-12 min-h-12')),
+    working)));
   applySize();
   paint(); drawWorking(); showTray(trayOpen);
   const offTimer = timer.on(paint);
