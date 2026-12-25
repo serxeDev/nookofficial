@@ -3,7 +3,10 @@ import { h, button, isoDay, dayLabel, plural } from '../ui.js';
 import { timer } from '../timer.js';
 import { priority, taskDialog, STATUSES } from './tasks.js';
 import { openGroup } from './links.js';
-import { fontOf, INKS } from './notes.js';
+import { noteCard, titleOf } from './notes.js';
+import { pinPile } from './pin-card.js';
+
+let frontNote = null; // The note on top of the pile
 
 const RANK = { high: 0, normal: 1, low: 2 };
 const card = (title, href, action, ...body) => h('section', { class: 'card flex flex-col gap-4 min-w-0' },
@@ -45,6 +48,11 @@ function progressCard() {
     h('p', { class: 'text-sm text-muted' }, STATUSES.map(([id, name]) => `${count(id)} ${name.toLowerCase()}`).join(', ')));
 }
 
+function notePile(recent) {
+  const show = (id) => { sessionStorage.setItem('nook:note', id); document.querySelector('a[href="/notes"]').click(); };
+  return pinPile(recent, { card: (n) => noteCard(n, { open: () => show(n.id) }), nameOf: titleOf, front: frontNote, onfront: (id) => { frontNote = id; } });
+}
+
 export function dashboard(root) {
   const clock = h('span', { class: 'font-dots font-black text-6xl sm:text-7xl leading-none tabular-nums' });
   const tick = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: store.prefs.settings.clock === '12' }); };
@@ -62,7 +70,7 @@ export function dashboard(root) {
     const hour = new Date().getHours();
     const hello = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     const first = store.user.local ? '' : `, ${store.user.name.split(/[\s@]/)[0]}`;
-    const recent = [...store.data.notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 2);
+    const recent = [...store.data.notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 12);
     const groups = [...store.data.linkGroups].sort((a, b) => a.createdAt - b.createdAt).slice(0, 5);
     root.replaceChildren(h('div', { class: 'max-w-[84rem] mx-auto px-5 lg:px-7 py-8 grid gap-(--gap)' },
       h('div', { class: 'flex flex-wrap items-end justify-between gap-6 pb-4' },
@@ -75,11 +83,7 @@ export function dashboard(root) {
           progressCard())),
       h('div', { class: 'grid gap-(--gap) md:grid-cols-2 lg:grid-cols-3' },
         card('Focus this week', '/pomodoro', 'Open room', focusWeek()),
-        card('Recent notes', '/notes', 'All notes', recent.length ? recent.map((n) => h('a', {
-          href: '/notes', onclick: () => sessionStorage.setItem('nook:note', n.id),
-          class: 'block p-4 rounded h-24 overflow-hidden whitespace-pre-line leading-snug',
-          style: `background:${n.tone === 'night' ? '#1b1b1b' : '#f4f1ea'};color:${INKS[n.ink][n.tone]};font:${fontOf(n.font).size}px/1.35 "${fontOf(n.font).family}"`,
-        }, n.body.slice(0, 160) || 'Empty note')) : h('p', { class: 'text-muted' }, 'Nothing written yet.')),
+        card('Recent notes', '/notes', 'All notes', recent.length ? notePile(recent) : h('p', { class: 'text-muted' }, 'Nothing written yet.')),
         card('Quick links', '/links', 'Edit groups', groups.length ? h('div', { class: 'grid gap-2' }, groups.map((g) => h('button', {
           class: 'btn justify-between w-full', onclick: () => openGroup(g),
         }, h('span', { class: 'truncate' }, g.name), h('span', { class: 'text-muted font-normal' }, `Open ${g.links.length}`)))) : h('p', { class: 'text-muted' }, 'Group the sites you open together and launch them here.')))));

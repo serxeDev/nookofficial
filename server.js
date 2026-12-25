@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { openLinkRoute, isLocalHost } from './server/open-link.js';
+import { PACKAGES, offlineWorker } from './server/offline.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const modules = path.join(root, 'node_modules');
 const app = express();
 app.disable('x-powered-by');
 const runsLocally = isLocalHost(process.env.HOST || 'localhost');
@@ -28,11 +28,10 @@ app.get('/api/config', (req, res) => {
 
 if (runsLocally) app.use('/api/open-link', openLinkRoute());
 
-app.use('/vendor/three', express.static(path.join(modules, 'three/build')));
-app.use('/vendor/three-addons', express.static(path.join(modules, 'three/examples/jsm')));
-app.use('/vendor/jspdf', express.static(path.join(modules, 'jspdf/dist')));
-app.use('/fonts', express.static(path.join(modules, '@fontsource')));
-app.use('/fonts-variable', express.static(path.join(modules, '@fontsource-variable')));
+// Made fresh each time, so the offline copy follows every change to the files.
+app.get('/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache').type('js').send(offlineWorker(VERSION)); });
+
+for (const [address, folder] of Object.entries(PACKAGES)) app.use(address, express.static(folder));
 app.use(express.static(path.join(root, 'public')));
 
 // Every other address is a page of the app, so the same file is sent for all

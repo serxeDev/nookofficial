@@ -1,6 +1,6 @@
 # Nook
 
-A task board, handwritten notes, quick links and a pomodoro timer with a 3D room.
+A task board, handwritten notes, a whiteboard, quick links and a pomodoro timer with a 3D room.
 Node.js + Express, plain JavaScript, Tailwind CSS and three.js.
 
 Everything is kept in the browser. There is no account and no server-side database, so nothing is sent anywhere.
@@ -16,9 +16,31 @@ Open http://localhost:3000. Use `npm run dev` while editing; it rebuilds styles 
 
 Run the tests with `npm test`.
 
+## Install it, and use it offline
+
+Open http://localhost:3000 once in Chrome or Edge while the server runs, then press **Install Nook** in Settings (or **Install the app** on the landing page). Nook gets its own window and icon. From then on it opens with no internet, and with the server switched off.
+
+The first visit saves a full copy of the app through a service worker. `server/offline.js` works out which files belong in it and `server/offline-worker.js` is the worker itself. While the server runs its files are always used, so edits show straight away and the copy is renewed. Your work stays in the browser you installed from; the installed app and that browser share it.
+
+Two things depend on more than the copy: the websites in your links need the internet, and opening a whole link group at once needs the server or pop-ups allowed.
+
 ## The timer
 
-The timer page has a clock you can make bigger, from Small to Huge, in Settings or in the room tray. *Keep going on its own* moves to the next session without waiting for a press. The room can be zoomed with the wheel, a pinch, or the buttons in the corner.
+The timer page has a clock you can make bigger, from Small to Huge, in Settings or in **Timer settings** beside the clock. The task you are working on is pinned up as a sheet of paper under it. *Keep going on its own* moves to the next session without waiting for a press. The room can be zoomed with the wheel, a pinch, or the buttons in the corner.
+
+## The whiteboard
+
+Drag shapes from the left onto the board. Double-click one to write in it, and pull a dot on its edge to another shape to join them with an arrow. Arrows follow when shapes move, and double-clicking an arrow adds a label. Drag a box over the empty board to select everything it touches, and hold Shift to add to what is selected. To look around, hold Space and drag, or pick the hand; turn the wheel with Ctrl held to zoom, and use Ctrl+Z to undo. A right click adds a shape there, or changes the shape or arrow under the pointer.
+
+You can keep as many boards as you like. The button with the board's name, at the top left, opens a panel where you make a new one, open another, open one from a file, and rename, copy, save or delete them.
+
+## The room and its items
+
+Press **Items** on the timer page. The panel on the right lists everything in the room by category, each with a picture taken from its own 3D model. Click one to change its colours and other properties, its size, or to take it out and bring it back.
+
+While the panel is open, pick something in the room and drag it, or pull one of the arrows around it. It turns red wherever it does not fit, and goes back to the last free place if you let go there. R turns it. Your character finds a new way between the desk and the bed.
+
+The **Gaming** category holds an arcade cabinet, a TV with a console, desk gear, a light tube, a neon sign, hexagon lights, a poster and crossed swords. Their lights can stay one colour or run through the rainbow.
 
 ## Deploying to Vercel
 
@@ -57,15 +79,27 @@ Settings has a **Dotted background** switch under Appearance. Turn it off and th
 
 ## The landing page
 
-The front door at `/` has a hero with the live 3D room, then features, how it works and questions, each on a screen of its own. Section links look like `#/#features`, so they do not fight with the app's own routes.
+The front door at `/` has a hero with the live 3D room, then features, how it works and questions, each on a screen of its own. Your character sits typing at the computer in the bottom right corner of the footer, in the colours from your room. Section links look like `#/#features`, so they do not fight with the app's own routes.
 
 ## Where things are
 
 - `server.js`: serves the app and hands the version to the browser
 - `server/open-link.js`: opens link groups in your default browser when the app runs on your computer
+- `server/offline.js`, `offline-worker.js`: the copy that works offline
+- `public/js/install.js`: the install button
 - `src/input.css`: colours, fonts and components
 - `public/js/store.js`: all saving, in the browser
 - `public/js/data-io.js`: the backup file format, with no DOM in it
+- `public/js/board-math.js`: the shapes and arrows of the whiteboard
+- `public/js/room/layout.js`: where furniture stands, what fits, and the walk to the bed
+- `public/js/room/arrange.js`: moving furniture by hand
+- `public/js/room/items.js`: every item, its category and what can be changed about it
+- `public/js/room/gaming.js`: the models for gamers
+- `public/js/room/portraits.js`: pictures of single items, taken from their models
+- `public/js/pages/room-items.js`: the items panel
+- `public/js/pages/pin-card.js`: the plain pinned card used for notes and the current task, and the pile of notes on the dashboard
+- `public/js/pages/timer-settings.js`, `task-paper.js`: the timer settings and the pinned paper
+- `public/js/menu.js`: the right-click menus
 - `public/js/pages/data.js`: export and import buttons
 - `public/js/pages/landing.js`: the landing page
 - `public/js/pages/sitter.js`: the person with the laptop, in the questions

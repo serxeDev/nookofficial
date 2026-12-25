@@ -4,6 +4,6 @@
   "buildCommand": "npm run build",
   "installCommand": "npm install",
   "rewrites": [
-    { "source": "/(dashboard|tasks|notes|links|pomodoro|settings)", "destination": "/index.html" }
+    { "source": "/(dashboard|tasks|notes|whiteboard|links|pomodoro|settings)", "destination": "/index.html" }
   ]
 }

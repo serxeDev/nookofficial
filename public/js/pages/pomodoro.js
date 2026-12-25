@@ -1,21 +1,13 @@
 import { store, setPrefs } from '../store.js';
-import { h, icon, iconButton, labelled, select, segmented, isoDay, plural } from '../ui.js';
+import { h, icon, button, iconButton, segmented } from '../ui.js';
+import { getRoom } from '../room-hold.js';
+import { openMenu } from '../menu.js';
+import { ITEMS, isIn, valueOf } from '../room/items.js';
+import { PIECES } from '../room/layout.js';
+import { itemPanel, changeItem } from './room-items.js';
+import { taskPaper } from './task-paper.js';
+import { timerSettings } from './timer-settings.js';
 import { timer } from '../timer.js';
-
-let trayOpen = false;
-const COLOURS = {
-  lightColor: ['Glow', ['#ffbd80', '#fff1dc', '#ff8fa3', '#b79bff', '#7fc4ff', '#8fe3b0']],
-  desk: ['Table', ['#c69365', '#6b4430', '#efe6d8', '#2f2b2c', '#7f8a6a']],
-  chair: ['Chair', ['#d9703f', '#c43d4b', '#4f7fd0', '#e9e2d6', '#6e8b74']],
-  wall: ['Walls', ['#b98a68', '#a65f4a', '#7f8a6a', '#5f7385', '#d8c3a5']],
-  floor: ['Floor', ['#8a5a3c', '#b88756', '#5a3a2a', '#77675a']],
-  bed: ['Blanket', ['#c9583f', '#d99a3e', '#5d7a5a', '#4f6a94', '#e6d5bd']],
-  rug: ['Rug', ['#e2b877', '#b5523b', '#6f8f7d', '#8a6d9b', '#efe3cf']],
-  top: ['Sweater', ['#e8d9c0', '#d9703f', '#6e8b74', '#5a77a8', '#2f2b2a']],
-  skin: ['Skin', ['#f7d9c0', '#f0c4a0', '#c98f64', '#8d5a3a', '#5a3825']],
-  hair: ['Hair', ['#3b2418', '#14110f', '#8a4b25', '#d8a95b', '#b9b4ad']],
-};
-const ITEMS = [['cat', 'Cat'], ['plant', 'Plants'], ['lights', 'String lights'], ['pictures', 'Pictures'], ['shelf', 'Bookshelf'], ['showRug', 'Rug'], ['lounge', 'Beanbag corner'], ['guitar', 'Guitar'], ['wallShelf', 'Wall shelf'], ['clock', 'Wall clock'], ['moon', 'Moon light'], ['photos', 'Photo string'], ['hanging', 'Hanging plants'], ['floorBits', 'Floor bits']];
 
 export function pomodoro(root) {
   const time = h('p', { class: 'font-dots font-black leading-none tabular-nums pomo-time -ml-1', role: 'timer' });
@@ -23,7 +15,7 @@ export function pomodoro(root) {
   const bar = h('div', { class: 'dots-fill' });
   const play = h('button', { type: 'button', class: 'btn btn-solid flex-1 min-h-12 text-base', onclick: timer.toggle });
   const modes = h('div');
-  const working = h('div', { class: 'grid gap-3 pomo-extra' });
+  const paper = taskPaper();
   let shownMode = null;
 
   const paint = () => {
@@ -39,65 +31,64 @@ export function pomodoro(root) {
     }
   };
 
-  const room = (k) => (v) => setPrefs('room', { [k]: v });
-  /** A row of colours, ending in a picker for any other one. */
-  const colours = (k) => {
-    const [name, list] = COLOURS[k], value = store.prefs.room[k], custom = !list.includes(value);
-    const press = (el) => [...row.children].forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
-    const row = h('div', { class: 'flex gap-2', role: 'group', 'aria-label': name });
-    row.append(...list.map((c, i) => h('button', { type: 'button', class: 'swatch', style: `background:${c}`, 'aria-label': `${name} colour ${i + 1}`, 'aria-pressed': String(value === c), onclick() { press(this); room(k)(c); } })),
-      h('input', { type: 'color', class: 'swatch', value, title: 'Pick any colour', 'aria-label': `${name}: pick any colour`, 'aria-pressed': String(custom), onchange() { press(this); room(k)(this.value); } }));
-    return h('div', { class: 'flex items-center justify-between gap-3' }, h('span', { class: 'text-sm text-soft' }, name), row);
+  // The items panel: everything in the room, to move, recolour, take out or bring back.
+  let panel = null;
+  const itemsB = h('button', { type: 'button', class: 'btn pomo-tool', 'aria-label': 'Room items', title: 'Everything in the room', 'aria-expanded': 'false', onclick: () => showItems(!panel) }, icon('sofa'), h('span', {}, 'Room items'));
+  let settings = null;
+  const gear = h('button', { type: 'button', class: 'btn pomo-tool', 'aria-label': 'Timer settings', title: 'Lengths, automatic starts and looks', 'aria-expanded': 'false', onclick: () => showSettings(!settings) }, icon('gear'), h('span', {}, 'Timer settings'));
+  const besides = () => { // The room makes way for one panel at a time
+    document.body.classList.toggle('side-open', Boolean(panel || settings)); document.body.classList.toggle('arranging', Boolean(panel));
+    itemsB.setAttribute('aria-expanded', String(Boolean(panel))); gear.setAttribute('aria-expanded', String(Boolean(settings)));
   };
-  const toggle = (label, checked, onchange) => h('label', { class: 'flex items-center justify-between gap-3 text-sm text-soft' }, label, h('input', { type: 'checkbox', role: 'switch', class: 'switch', checked, onchange: (e) => onchange(e.target.checked) }));
-  const pick = (label, k, options) => labelled(label, select(options, store.prefs.room[k], room(k)));
-
-  function drawWorking() {
-    const open = store.data.tasks.filter((t) => t.status !== 'done');
-    const known = open.some((t) => t.id === timer.state.taskId);
-    const today = store.data.sessions.filter((s) => isoDay(new Date(s.endedAt)) === isoDay());
-    working.replaceChildren(labelled('Working on', select([['', 'No task chosen'], ...open.map((t) => [t.id, t.title])], known ? timer.state.taskId : '', timer.setTask)),
-      h('p', { class: 'text-sm text-muted pomo-today' }, today.length ? `${plural(today.length, 'session')} today, ${plural(today.reduce((n, s) => n + s.minutes, 0), 'minute')} of focus.` : 'No focus sessions yet today.'));
+  function showSettings(open) {
+    if (open === Boolean(settings)) return;
+    if (open) { showItems(false); settings = timerSettings(() => { showSettings(false); gear.focus(); }); root.append(settings.el); }
+    else { settings.stop(); settings = null; }
+    besides();
   }
-
-  function buildTray() {
-    const p = store.prefs.pomodoro, r = store.prefs.room;
-    const num = (k, name, max) => labelled(name, h('input', { class: 'field', type: 'number', min: 1, max, value: p[k], onchange(e) {
-      const v = Math.min(max, Math.max(1, Math.round(Number(e.target.value)) || store.prefs.pomodoro[k]));
-      e.target.value = v; setPrefs('pomodoro', { [k]: v });
-    } }));
-    const part = (title, ...body) => h('section', {}, h('h2', { class: 'font-semibold' }, title), ...body);
-    const row = h('div', { class: 'tray-row' },
-      part('Desk',
-        pick('Computer', 'setup', [['laptop', 'Laptop only'], ['both', 'Laptop + external monitor'], ['desktop', 'PC + monitor']]),
-        pick('Table style', 'deskStyle', [['classic', 'Classic'], ['drawers', 'With drawers'], ['gaming', 'Gaming']]), colours('desk'), colours('chair')),
-      part('Light', colours('lightColor'),
-        pick('Time of day', 'light', [['lamp', 'Lamplight'], ['dusk', 'Golden hour'], ['day', 'Daylight']]),
-        pick('Window', 'view', [['stars', 'Starry night'], ['rain', 'Rain'], ['snow', 'Snow'], ['sunset', 'Sunset'], ['city', 'City lights']])),
-      part('Timer', h('div', { class: 'grid grid-cols-2 gap-x-3 gap-y-2' }, num('focus', 'Focus (min)', 180), num('short', 'Short break (min)', 60), num('long', 'Long break (min)', 120), num('every', 'Sessions per round', 12)),
-        toggle('Start breaks by themselves', p.autoBreak, (v) => setPrefs('pomodoro', { autoBreak: v })), toggle('Start focus by itself', p.autoFocus, (v) => setPrefs('pomodoro', { autoFocus: v })),
-        toggle('Keep going on its own', p.autoPlay, (v) => setPrefs('pomodoro', { autoPlay: v })),
-        labelled('Clock size', select([['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']], p.timerSize, (v) => setPrefs('pomodoro', { timerSize: v })))),
-      part('Room', colours('wall'), colours('floor'), colours('bed'), colours('rug')),
-      part('Character', colours('top'), colours('skin'), colours('hair'), pick('Hairstyle', 'hairStyle', [['bob', 'Bob'], ['short', 'Short'], ['bun', 'Bun'], ['long', 'Long']])),
-      part('Decorations', h('div', { class: 'grid grid-cols-3 gap-x-8 gap-y-3' }, ITEMS.map(([k, name]) => toggle(name, r[k], room(k)))), toggle('Small room on other pages', r.follow, room('follow'))));
-    // A normal mouse wheel moves the row sideways.
-    row.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); row.scrollLeft += e.deltaY; } }, { passive: false });
-    return h('div', { class: 'tray', role: 'region', 'aria-label': 'Room and timer settings' }, row,
-      h('button', { type: 'button', class: 'btn btn-solid tray-done', onclick() { showTray(false); gear.focus(); } }, 'Done'));
+  function showItems(open, id) {
+    const room = getRoom();
+    if (open && panel) { if (id) panel.showItem(id); return; }
+    if (open === Boolean(panel) || (open && !room)) return;
+    if (open) {
+      showSettings(false);
+      panel = itemPanel(room, () => { showItems(false); itemsB.focus(); });
+      root.append(panel.el, panel.note);
+      besides();
+      panel.start(id);
+    } else { panel.stop(); panel = null; besides(); }
   }
-
-  let tray = null;
-  const gear = h('button', { type: 'button', class: 'tool ml-auto border border-line', 'aria-label': 'Room and timer settings', title: 'Room and timer settings', onclick: () => showTray(!trayOpen) }, icon('gear'));
-  function showTray(open) {
-    trayOpen = open;
-    tray?.remove();
-    tray = open ? buildTray() : null;
-    if (tray) root.append(tray);
-    gear.setAttribute('aria-expanded', String(open));
-    document.body.classList.toggle('tray-open', open);
-  }
-  const onKey = (e) => { if (e.key === 'Escape' && trayOpen) { showTray(false); gear.focus(); } };
+  /** The menu for a right click in the room. */
+  const onMenu = (e) => {
+    const room = getRoom();
+    if (!room || e.target !== room.el) return;
+    const id = room.itemAt(e), it = ITEMS[id], prefs = store.prefs.room, moves = it?.piece;
+    const paint = it?.props.find((x) => x.kind === 'color'), light = ITEMS.light.props[0];
+    const withPanel = (fn) => () => { showItems(true, id); fn(room.arrange); };
+    openMenu(e, [
+      ...(it ? [{ title: it.name },
+        paint && { colours: paint.list.map((c, i) => ({ name: `${paint.name}, colour ${i + 1}`, value: c, css: c, on: valueOf(prefs, id, paint) === c })), run: (v) => changeItem(id, { [paint.k]: v }) },
+        { label: 'Edit', ico: 'edit', run: () => showItems(true, id) },
+        moves && !PIECES[moves].wall && { label: 'Turn', ico: 'turn', hint: 'R', run: withPanel((a) => a.rotate()) },
+        moves && { label: 'Put back in its first place', ico: 'undo', run: withPanel((a) => a.home()) },
+        !it.always && isIn(prefs, id) && { label: 'Take out of the room', ico: 'minus', run: () => changeItem(id, { on: false }) }, 'line'] : []),
+      ...light.options.map(([v, name]) => ({ label: name, on: prefs.light === v, run: () => setPrefs('room', { light: v }) })), 'line',
+      { label: 'All items', ico: 'sofa', run: () => { showItems(true); panel?.back(); } },
+      { label: 'Reset the view', ico: 'fit', run: () => room.resetView() },
+      { label: 'Put all furniture back', ico: 'reset', run: () => { showItems(true); panel?.reset(); } },
+    ], it ? it.name : 'Room');
+  };
+  document.addEventListener('contextmenu', onMenu, true);
+  const onKey = (e) => {
+    if (document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' && settings) { showSettings(false); gear.focus(); return; }
+    if (!panel) return;
+    const { arrange } = getRoom();
+    if (e.key === 'Escape') { if (arrange.busy) arrange.up(true); else if (panel.open) panel.back(); else { showItems(false); itemsB.focus(); } return; }
+    if (!arrange.chosen || arrange.busy || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('select, input')) return;
+    const by = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (by) { e.preventDefault(); arrange.nudge(...by); } else if (e.key.toLowerCase() === 'r') arrange.rotate();
+  };
   addEventListener('keydown', onKey);
 
   // The room is zoomed with the mouse wheel or a pinch, so it needs no buttons of its own.
@@ -107,14 +98,14 @@ export function pomodoro(root) {
   const applySize = () => { time.style.setProperty('--pomo-size', SIZES[store.prefs.pomodoro.timerSize] || SIZES.huge); };
 
   root.replaceChildren(h('div', { class: 'pomo' }, h('div', { class: 'flex flex-col gap-5' },
-    h('h1', { class: 'sr-only' }, 'Pomodoro'), h('div', { class: 'flex items-center gap-2' }, modes, gear), time, h('div', { class: 'dots-track shrink-0' }, bar), status,
+    h('h1', { class: 'sr-only' }, 'Pomodoro'), h('div', { class: 'pomo-top' }, itemsB, gear, modes), time, h('div', { class: 'dots-track shrink-0' }, bar), status,
     h('div', { class: 'flex gap-2' }, play,
       iconButton('undo', 'Start this session over', timer.reset, '!w-12 min-h-12'),
       iconButton('skip', 'Skip to the next session', timer.skip, '!w-12 min-h-12')),
-    working)));
+    paper.root)));
   applySize();
-  paint(); drawWorking(); showTray(trayOpen);
+  paint();
   const offTimer = timer.on(paint);
-  const offStore = store.on((name) => { if (name === 'tasks' || name === 'sessions') drawWorking(); if (name === 'prefs') { paint(); applySize(); } });
-  return () => { offTimer(); offStore(); removeEventListener('keydown', onKey); document.body.classList.remove('tray-open'); };
+  const offStore = store.on((name) => { if (name === 'prefs') { paint(); applySize(); } });
+  return () => { offTimer(); offStore(); removeEventListener('keydown', onKey); document.removeEventListener('contextmenu', onMenu, true); showItems(false); showSettings(false); paper.stop(); };
 }

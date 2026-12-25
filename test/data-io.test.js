@@ -30,7 +30,7 @@ test('a backup survives a trip through text', () => {
   assert.equal(back.ok, true);
   assert.deepEqual(back.backup.data.tasks, backup.data.tasks);
   assert.deepEqual(back.backup.data.linkGroups, backup.data.linkGroups);
-  assert.deepEqual(back.counts, { tasks: 2, sprints: 0, notes: 1, linkGroups: 1, sessions: 1 });
+  assert.deepEqual(back.counts, { tasks: 2, sprints: 0, notes: 1, linkGroups: 1, sessions: 1, boards: 0 });
 });
 
 test('a file that is not a backup is turned away with a reason', () => {
@@ -62,5 +62,5 @@ test('merging keeps what is already here and lets the file win', () => {
 });
 
 test('counting an empty backup says zero of everything', () => {
-  assert.deepEqual(countOf({}), { tasks: 0, sprints: 0, notes: 0, linkGroups: 0, sessions: 0 });
+  assert.deepEqual(countOf({}), { tasks: 0, sprints: 0, notes: 0, linkGroups: 0, sessions: 0, boards: 0 });
 });

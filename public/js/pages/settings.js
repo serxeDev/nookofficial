@@ -4,6 +4,7 @@ import { timer } from '../timer.js';
 import { dataTools } from './data.js';
 import { playUiSound } from '../ui-sounds.js';
 import { creditBar } from './credits.js';
+import { installControl, offlineStatus } from '../install.js';
 
 export function settings(root) {
   const set = (k) => (v) => setPrefs('settings', { [k]: v });
@@ -40,7 +41,7 @@ export function settings(root) {
         row('Spacing', 'Compact fits more on screen.', segmented([['comfortable', 'Comfortable'], ['compact', 'Compact']], s.density, set('density'), 'Spacing')),
         row('Reduce motion', 'Stops animation here and in the 3D room.', toggle('reduceMotion'))),
       group('Behaviour',
-        row('Open Nook on', 'The page you see first.', select([['dashboard', 'Dashboard'], ['tasks', 'Tasks'], ['notes', 'Notes'], ['links', 'Links'], ['pomodoro', 'Pomodoro']], s.startPage, set('startPage'), { class: 'field !w-52' })),
+        row('Open Nook on', 'The page the installed app shows first.', select([['dashboard', 'Dashboard'], ['tasks', 'Tasks'], ['notes', 'Notes'], ['links', 'Links'], ['pomodoro', 'Pomodoro']], s.startPage, set('startPage'), { class: 'field !w-52' })),
         row('Clock', 'Used on the dashboard.', segmented([['12', '12-hour'], ['24', '24-hour']], s.clock, set('clock'), 'Clock')),
         row('Ask before deleting', 'Confirm before tasks, notes and links are removed.', toggle('confirmDelete'))),
       group('Alerts',
@@ -55,6 +56,9 @@ export function settings(root) {
           onchange: (e) => { setPrefs('ui', { on: e.target.checked }); if (e.target.checked) playUiSound('click', store.prefs.ui.volume); } })),
         row('Click and hover volume', 'How loud the interface sounds are.', h('input', { type: 'range', min: 0, max: 100, step: 5, value: u.volume, class: '!w-52',
           onchange: (e) => { setPrefs('ui', { volume: Number(e.target.value) }); playUiSound('click', store.prefs.ui.volume); } }))),
+      group('On this computer',
+        row('Install Nook', 'Gives it its own window and icon, like any other app.', installControl()),
+        row('Works without internet', 'A full copy of Nook is saved here, so it opens offline.', offlineStatus())),
       group('Your data',
         h('div', { class: 'py-4' }, dataTools())),
       h('section', { class: 'card !py-2' }, h('h2', { class: 'font-semibold text-lg pt-3' }, 'About'),

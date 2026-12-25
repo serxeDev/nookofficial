@@ -1,7 +1,9 @@
 import { store, add, update, remove, setPrefs } from '../store.js';
 import { KEY_SOUNDS, typeSounds, previewKeys } from '../key-sounds.js';
 import { h, icon, button, labelled, select, segmented, ask, toast } from '../ui.js';
+import { openMenu } from '../menu.js';
 import { sanitise, fromText } from './rich-text.js';
+import { pinCard } from './pin-card.js';
 
 /** `joined` hands move word by word, so connected letters stay connected. */
 const FONTS = [
@@ -168,7 +170,12 @@ function save(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
-const titleOf = (n) => n.body.trim().split('\n')[0].slice(0, 60) || 'Empty note';
+export const titleOf = (n) => n.body.trim().split('\n')[0].slice(0, 60) || 'Empty note';
+/** A note as a pinned card: its own words, in its own hand. */
+export function noteCard(n, more) {
+  const f = fontOf(n.font), text = n.body.trim();
+  return pinCard({ label: titleOf(n), text: text.slice(0, 400) || 'Empty note', style: `color:${text ? (INKS[n.ink] || INKS.black).night : 'var(--muted)'};font-size:${f.size * 0.7}px;font-family:"${f.family}"`, ...more });
+}
 const fileName = (n) => titleOf(n).replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'note';
 
 let jspdf;
@@ -183,7 +190,7 @@ export function notes(root) {
   let styleOpen = false;
   let id = sessionStorage.getItem('nook:note'), note = null, dirty = null, view = null;
   let query = '';
-  const list = h('div', { class: 'flex lg:grid gap-2 overflow-x-auto lg:overflow-visible pb-2' });
+  const list = h('div', { class: 'note-list' });
   const editor = h('div', { class: 'min-w-0' });
   const empty = h('p', { class: 'text-sm text-muted px-3.5 py-3' });
 
@@ -224,12 +231,28 @@ export function notes(root) {
       list.replaceChildren(empty);
       return;
     }
-    list.replaceChildren(...found.map((n) => h('button', {
-      type: 'button', 'aria-current': n.id === id ? 'true' : null,
-      class: `text-left p-3.5 rounded-xl border w-52 lg:w-full shrink-0 min-w-0 bg-surface ${n.id === id ? 'border-white' : 'border-line hover:border-white/40'}`,
-      onclick: () => { flush(); open(n.id); },
-    }, h('span', { class: 'block truncate', style: `font:${fontOf(n.font).size * 0.9}px/1.5 "${fontOf(n.font).family}"` }, titleOf(n)),
-    h('span', { class: 'block text-xs text-muted mt-1' }, new Date(n.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })))));
+    list.replaceChildren(...found.map((n) => {
+      const show = () => { flush(); open(n.id); };
+      return noteCard(n, { current: n.id === id, open: show,
+        oncontextmenu: (e) => openMenu(e, [{ title: titleOf(n) }, { label: 'Open', ico: 'pen', run: show }, { label: 'Duplicate', ico: 'copy', run: () => copyNote(n.id) }, { label: 'New note', ico: 'plus', run: create }, 'line',
+          { label: 'Delete', ico: 'trash', danger: true, run: () => deleteNote(n.id) }], titleOf(n)) });
+    }));
+  }
+
+  async function deleteNote(gone) {
+    flush();
+    const it = store.find('notes', gone);
+    if (!it || (store.prefs.settings.confirmDelete && !(await ask('Delete this note?', `"${titleOf(it)}" will be gone for good.`, 'Delete note')))) return;
+    if (note?.id !== gone) { remove('notes', gone); return; }
+    if (dirty) { clearTimeout(dirty.timer); dirty = null; }
+    note = null; id = sorted().find((n) => n.id !== gone)?.id || null;
+    remove('notes', gone);
+    open(id);
+  }
+  function copyNote(from) {
+    flush();
+    const { id: _, createdAt, ...rest } = store.find('notes', from);
+    open(add('notes', { ...rest, updatedAt: Date.now() }));
   }
 
   function open(next, focus) {
@@ -327,14 +350,7 @@ export function notes(root) {
         save(doc.output('blob'), `${fileName(note)}.pdf`);
       } catch (e) { toast(`Could not make the PDF. ${e.message}`); }
     };
-    const del = async () => {
-      if (store.prefs.settings.confirmDelete && !(await ask('Delete this note?', `"${titleOf(note)}" will be gone for good.`, 'Delete note'))) return;
-      if (dirty) { clearTimeout(dirty.timer); dirty = null; }
-      const gone = note.id;
-      note = null; id = sorted().find((n) => n.id !== gone)?.id || null;
-      remove('notes', gone);
-      open(id);
-    };
+    const del = () => deleteNote(note.id);
 
     const sound = store.prefs.notes;
     const volume = h('input', { type: 'range', min: 0, max: 100, step: 5, value: sound.keyVolume, onchange: (e) => { setPrefs('notes', { keyVolume: Number(e.target.value) }); previewKeys(store.prefs.notes.keySound, store.prefs.notes.keyVolume); } });
@@ -367,7 +383,7 @@ export function notes(root) {
   root.replaceChildren(h('div', { class: 'max-w-[84rem] mx-auto px-5 lg:px-7 py-8 grid gap-6' },
     h('div', { class: 'flex flex-wrap items-center justify-between gap-4' }, h('h1', { class: 'text-3xl font-semibold' }, 'Notes'),
       h('div', { class: 'flex items-center gap-3' }, count, search, button('New note', create, { kind: 'btn-solid', ico: 'plus' }))),
-    h('div', { class: 'grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] items-start' }, list, editor)));
+    h('div', { class: 'grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] items-start' }, list, editor)));
   open(store.find('notes', id) ? id : sorted()[0]?.id || null);
 
   const off = store.on((name) => {

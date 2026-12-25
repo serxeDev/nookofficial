@@ -9,8 +9,8 @@
  */
 
 export const BACKUP_VERSION = 1;
-export const COLLECTIONS = ['tasks', 'sprints', 'notes', 'linkGroups', 'sessions'];
-export const PREF_GROUPS = ['settings', 'pomodoro', 'notes', 'room'];
+export const COLLECTIONS = ['tasks', 'sprints', 'notes', 'linkGroups', 'sessions', 'boards'];
+export const PREF_GROUPS = ['settings', 'pomodoro', 'notes', 'whiteboard', 'room'];
 
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 

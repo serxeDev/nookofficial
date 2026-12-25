@@ -2,7 +2,7 @@ import { store, replaceAll, replacePrefs } from '../store.js';
 import { h, button, modal, ask, toast, plural } from '../ui.js';
 import { buildBackup, parseBackup, mergeItems, COLLECTIONS, PREF_GROUPS } from '../data-io.js';
 
-const NAMES = { tasks: 'task', sprints: 'sprint', notes: 'note', linkGroups: 'link group', sessions: 'focus session' };
+const NAMES = { tasks: 'task', sprints: 'sprint', notes: 'note', linkGroups: 'link group', sessions: 'focus session', boards: 'whiteboard' };
 
 /** A sentence about what a backup holds. */
 function describe(counts) {
@@ -50,7 +50,7 @@ function importDialog(parsed, onDone) {
   const note = h('p', { class: 'text-sm text-muted' }, '');
   const setNote = () => {
     note.textContent = mode.value === 'replace'
-      ? 'Your current tasks, notes, links and sessions will be replaced by the ones in the file.'
+      ? 'Your current tasks, notes, links, sessions and whiteboard will be replaced by the ones in the file.'
       : 'Items in the file that are already here are updated. Everything else is added.';
   };
   mode.addEventListener('change', setNote);
@@ -120,5 +120,5 @@ export function dataTools() {
       button('Export my data', exportData, { kind: 'btn-solid', ico: 'down' }),
       button('Import a backup', () => file.click(), { ico: 'open' })),
     file,
-    h('p', { class: 'text-sm text-muted' }, 'A backup is one JSON file with your tasks, notes, links, focus sessions and settings. Keep it somewhere safe, or move it to another computer.'));
+    h('p', { class: 'text-sm text-muted' }, 'A backup is one JSON file with your tasks, notes, whiteboard, links, focus sessions and settings. Keep it somewhere safe, or move it to another computer.'));
 }

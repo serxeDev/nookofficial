@@ -16,7 +16,7 @@
     }
   },
   "scripts": {
-    "build": "npm run build:css",
+    "build": "npm run build:css && node server/offline.js",
     "build:css": "tailwindcss -i src/input.css -o public/css/app.css --minify",
     "watch:css": "tailwindcss -i src/input.css -o public/css/app.css --watch=always",
     "prestart": "npm run build:css",

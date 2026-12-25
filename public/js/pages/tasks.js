@@ -1,5 +1,6 @@
 import { store, add, update, remove } from '../store.js';
 import { h, button, icon, labelled, select, modal, ask, isoDay, dayLabel } from '../ui.js';
+import { openMenu } from '../menu.js';
 import { richField } from '../editor-field.js';
 import { toFragment } from './rich-text.js';
 
@@ -7,6 +8,20 @@ export const STATUSES = [['todo', 'To do'], ['doing', 'In progress'], ['review',
 const PRIORITIES = [['high', 'High'], ['normal', 'Normal'], ['low', 'Low']];
 const place = (t) => t.order ?? t.createdAt;
 const statusPatch = (status) => ({ status, doneAt: status === 'done' ? Date.now() : null });
+
+async function deleteTask(task) {
+  if (store.prefs.settings.confirmDelete && !(await ask('Delete this task?', `"${task.title}" will be gone for good.`, 'Delete task'))) return false;
+  remove('tasks', task.id);
+  return true;
+}
+function cardMenu(e, t) {
+  e.preventDefault(); e.stopPropagation();
+  if (dragged) return; // A long press lifts the card
+  openMenu(e, [{ title: t.title }, { label: 'Open', ico: 'edit', run: () => taskDialog(t) }, 'line',
+    ...STATUSES.map(([id, name]) => ({ label: name, on: t.status === id, run: () => { if (t.status !== id) update('tasks', t.id, { order: Date.now(), ...statusPatch(id) }); } })), 'line',
+    ...PRIORITIES.map(([id, name]) => ({ label: `${name} priority`, on: t.priority === id, run: () => update('tasks', t.id, { priority: id }) })), 'line',
+    { label: 'Delete', ico: 'trash', danger: true, run: () => deleteTask(t) }], t.title);
+}
 
 /** Priority as dot density, the same language as the background. */
 export function priority(p) {
@@ -39,8 +54,7 @@ export function taskDialog(task) {
       labelled('Due date', h('input', { class: 'field', type: 'date', value: t.due, oninput: (e) => set('due')(e.target.value) }))),
     h('div', { class: 'flex justify-between gap-2 mt-2' },
       button('Delete', async () => {
-        if (store.prefs.settings.confirmDelete && !(await ask('Delete this task?', `"${task.title}" will be gone for good.`, 'Delete task'))) return;
-        remove('tasks', t.id); close();
+        if (await deleteTask(task)) close();
       }, { kind: 'btn-quiet -ml-3', ico: 'trash' }),
       button('Save task', null, { type: 'submit', kind: 'btn-solid' }))));
 }
@@ -50,7 +64,7 @@ const card = (t) => {
     t.priority !== 'normal' && priority(t.priority),
     t.due && h('span', { class: `ml-auto whitespace-nowrap ${t.due < isoDay() && t.status !== 'done' ? 'font-bold text-fg' : ''}` }, dayLabel(t.due)),
   ].filter(Boolean);
-  return h('button', { type: 'button', 'data-id': t.id, class: 'card !p-4 text-left grid gap-1.5 w-full select-none cursor-grab hover:border-white/40', onclick: () => { if (!dragged) taskDialog(t); }, onpointerdown: (e) => startDrag(e, t.id), oncontextmenu: (e) => { if (dragged) e.preventDefault(); } },
+  return h('button', { type: 'button', 'data-id': t.id, class: 'card !p-4 text-left grid gap-1.5 w-full select-none cursor-grab hover:border-white/40', onclick: () => { if (!dragged) taskDialog(t); }, onpointerdown: (e) => startDrag(e, t.id), oncontextmenu: (e) => cardMenu(e, t) },
     h('span', { class: `font-semibold leading-snug break-words min-w-0 ${t.status === 'done' ? 'text-muted line-through' : ''}` }, t.title),
     t.details && h('span', { class: 'task-details text-sm text-soft leading-snug break-words min-w-0' }, toFragment(t.details)),
     extras.length > 0 && h('span', { class: 'flex items-center gap-2.5 text-xs text-muted min-w-0 mt-1.5' }, extras));
@@ -143,7 +157,7 @@ function column([status, name], redraw) {
 }
 
 /** Opens the window for a new card, with room for a long description. */
-function newTaskDialog(status) {
+export function newTaskDialog(status) {
   const t = { title: '', due: '', priority: 'normal' };
   const set = (k) => (v) => { t[k] = v; };
   let details = '';

@@ -7,12 +7,14 @@ const POSES = {
   idle: { torso: -0.06, headX: -0.02, headY: 0.2, armX: -0.45, armZ: 0.02, elbow: -0.75, hipL: -1.5, hipR: -1.5, kneeL: 1.35, kneeR: 1.6 },
   break: { torso: -0.3, headX: 0.12, headY: 0.5, armX: -0.4, armZ: -0.22, elbow: -1.45, hipL: -1.3, hipR: -1.95, kneeL: 0.05, kneeR: 1.05 },
 };
-// Hip positions. The route runs desk chair, in front of it, along the bed, bedside, bed.
-export const DESK = [0.6, 0.47, -1.36], BED = [-2.3, 0.67, -1.72];
-const ROUTE = [[0.6, 0.53, -0.55], [-1.0, 0.53, -0.6], [-1.9, 0.53, -0.82]];
-const FACING = { break: Math.PI / 2, focus: Math.PI, idle: 0.45 }; // Along the bed, at the desk, out to the room
+// Hip heights on the chair, on the bed and on foot
+const SIT = 0.47, LIE = 0.67, WALK = 0.53;
 
 export function createCharacter() {
+  // Set again whenever the furniture moves: where to sit, rest and walk, and which way to face
+  let DESK = [0.6, SIT, -1.36], BED = [-2.3, LIE, -1.72], ROUTE = [[0.6, WALK, -0.74], [-1.9, WALK, -0.82]], look = POSES.break.headY;
+  let FACING = { break: Math.PI / 2, focus: Math.PI, idle: 0.45 }; // Along the bed, at the desk, out to the room
+
   const mats = {};
   const mat = (name, color, rough = 0.85) => (mats[name] ??= new THREE.MeshStandardMaterial({ color, roughness: rough }));
   const skin = mat('skin', '#f0c4a0'), hair = mat('hair', '#3b2418', 0.7), top = mat('top', '#e8d9c0', 1), trousers = mat('trousers', '#4a4f63', 1), sock = mat('sock', '#f3ece0', 1), dark = mat('dark', '#2a1c17', 0.35);
@@ -89,12 +91,19 @@ export function createCharacter() {
   let swivel = 0, chairAngle = FACING.idle;
 
   function place() {
-    const p = POSES[activity];
+    const p = { ...POSES[activity], ...(activity === 'break' && { headY: look }) };
     root.position.set(...(activity === 'break' ? BED : DESK));
     root.rotation.y = FACING[activity];
     chairAngle = activity === 'break' ? FACING.idle : FACING[activity];
     Object.assign(now, p);
     swivel = 0; path = []; climb = null; seat = activity;
+  }
+
+  function setSpots(s) {
+    DESK = [s.seat[0], SIT, s.seat[1]]; BED = [s.rest[0], LIE, s.rest[1]]; look = s.look;
+    ROUTE = s.way.map(([x, z]) => [x, WALK, z]);
+    FACING = { break: Math.PI / 2 + s.bedTurn, focus: Math.PI + s.deskTurn, idle: 0.45 + s.deskTurn };
+    place();
   }
 
   function setActivity(next, instant) {
@@ -152,7 +161,7 @@ export function createCharacter() {
     }
     root.rotation.y = turn(root.rotation.y, face, 7, dt);
     if (seated) chairAngle = root.rotation.y;
-    for (const k in now) now[k] = damp(now[k], pose[k], 7, dt);
+    for (const k in now) now[k] = damp(now[k], k === 'headY' && pose === POSES.break ? look : pose[k], 7, dt);
 
     const breath = Math.sin(t * 1.7);
     const swing = walking ? Math.sin((step += dt * 8.5)) : 0;
@@ -180,8 +189,8 @@ export function createCharacter() {
   }
 
   return {
-    root, update, setActivity,
+    root, update, setActivity, setSpots,
     get chairAngle() { return chairAngle; },
-    customise(o) { skin.color.set(o.skin); hair.color.set(o.hair); top.color.set(o.top); for (const [k, g] of Object.entries(styles)) g.visible = k === o.hairStyle; },
+    customise(o) { skin.color.set(o.skin); hair.color.set(o.hair); top.color.set(o.top); if (o.trousers) trousers.color.set(o.trousers); if (o.sock) sock.color.set(o.sock); for (const [k, g] of Object.entries(styles)) g.visible = k === o.hairStyle; },
   };
 }

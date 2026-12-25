@@ -1,5 +1,6 @@
 import { store, add, update, remove } from '../store.js';
-import { h, button, iconButton, icon, labelled, modal, ask, plural } from '../ui.js';
+import { h, button, iconButton, icon, labelled, modal, ask, plural, toast } from '../ui.js';
+import { openMenu } from '../menu.js';
 
 /** Accepts "example.com" too. Only web addresses pass, never javascript: or file: links. */
 function cleanUrl(text) {
@@ -117,15 +118,26 @@ async function deleteGroup(g) {
   remove('linkGroups', g.id);
 }
 
+function groupMenu(e, g) {
+  const i = e.target.closest('[data-link]')?.dataset.link, link = i && g.links[i], url = link && cleanUrl(link.url);
+  openMenu(e, [
+    ...(url ? [{ title: link.title || host(url) }, { label: 'Open', ico: 'open', run: () => openTab(url) },
+      { label: 'Copy address', ico: 'copy', run: () => navigator.clipboard.writeText(url).then(() => toast('Address copied.'), () => toast('The browser did not allow copying.')) },
+      { label: 'Remove from the group', ico: 'minus', run: () => { update('linkGroups', g.id, { links: g.links.filter((l) => l !== link) }); toast(`Removed from ${g.name}.`); } }, 'line'] : []),
+    { title: g.name }, { label: g.links.length === 1 ? 'Open link' : `Open all ${g.links.length}`, ico: 'open', off: !g.links.length, run: () => openGroup(g) },
+    { label: 'Edit group', ico: 'edit', run: () => groupDialog(g) }, { label: 'New group', ico: 'plus', run: () => groupDialog() }, 'line',
+    { label: 'Delete group', ico: 'trash', danger: true, run: () => deleteGroup(g) }], g.name);
+}
+
 export function links(root) {
   const draw = () => {
     const groups = [...store.data.linkGroups].sort((a, b) => a.createdAt - b.createdAt);
     root.replaceChildren(h('div', { class: 'max-w-[84rem] mx-auto px-5 lg:px-7 py-8 grid gap-6' },
       h('div', { class: 'flex items-center justify-between gap-4' }, h('h1', { class: 'text-3xl font-semibold' }, 'Quick links'), button('New group', () => groupDialog(), { kind: 'btn-solid', ico: 'plus' })),
-      groups.length ? h('div', { class: 'grid gap-(--gap) sm:grid-cols-2 xl:grid-cols-3' }, groups.map((g) => h('section', { class: 'card flex flex-col gap-3 min-w-0' },
+      groups.length ? h('div', { class: 'grid gap-(--gap) sm:grid-cols-2 xl:grid-cols-3' }, groups.map((g) => h('section', { class: 'card flex flex-col gap-3 min-w-0', oncontextmenu: (e) => groupMenu(e, g) },
         h('div', { class: 'flex items-center gap-1' }, h('h2', { class: 'font-semibold text-lg flex-1 min-w-0 truncate' }, g.name),
           iconButton('edit', `Edit ${g.name}`, () => groupDialog(g)), iconButton('trash', `Delete ${g.name}`, () => deleteGroup(g))),
-        h('ul', { class: 'grid grow content-start' }, g.links.map((l) => h('li', {}, h('a', { href: cleanUrl(l.url), target: '_blank', rel: 'noopener noreferrer', class: 'flex items-baseline gap-3 px-2 -mx-2 py-1.5 rounded-lg hover:bg-wash min-w-0' },
+        h('ul', { class: 'grid grow content-start' }, g.links.map((l, i) => h('li', { 'data-link': String(i) }, h('a', { href: cleanUrl(l.url), target: '_blank', rel: 'noopener noreferrer', class: 'flex items-baseline gap-3 px-2 -mx-2 py-1.5 rounded-lg hover:bg-wash min-w-0' },
           h('span', { class: 'truncate' }, l.title || host(l.url)), l.title && h('span', { class: 'text-sm text-muted truncate ml-auto' }, host(l.url)))))),
         h('button', { type: 'button', class: 'btn btn-solid w-full mt-1', onclick: () => openGroup(g) }, icon('open'), g.links.length === 1 ? 'Open link' : `Open all ${g.links.length}`))))
         : h('div', { class: 'card max-w-lg grid gap-4 justify-items-start' }, h('h2', { class: 'text-xl font-semibold' }, 'Open a whole set of sites at once'),

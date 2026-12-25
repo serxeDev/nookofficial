@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Nook",
+  "short_name": "Nook",
+  "description": "Tasks, notes, links and a pomodoro room.",
+  "lang": "en",
+  "start_url": "/?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "categories": ["productivity"],
+  "icons": [
+    { "src": "/images/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/images/icon-full-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Tasks", "url": "/tasks", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Notes", "url": "/notes", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Whiteboard", "url": "/whiteboard", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Pomodoro", "url": "/pomodoro", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

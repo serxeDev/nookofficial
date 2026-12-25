@@ -3,6 +3,7 @@ import { h, icon } from '../ui.js';
 import { loader, loaderDone, whenReady } from '../loader.js';
 import { timer } from '../timer.js';
 import { creditBar } from './credits.js';
+import { installButton } from '../install.js';
 
 const FEATURES = [
   { ico: 'board', title: 'A board that moves', body: 'Drag cards between To do, In progress, Review and Done. Give each one a due date, a priority and a label.' },
@@ -24,7 +25,7 @@ const FAQS = [
   { q: 'Do I need an account?', a: 'No. "Use on this device" opens Nook straight away and keeps everything in your browser. An account is what lets your work follow you to another device.' },
   { q: 'Where is my data kept?', a: 'In this browser, on this device. Nothing is sent to any server, and no account is needed.' },
   { q: 'Does it work on a phone?', a: 'Yes. On small screens the navigation moves to the bottom of the screen and the room shrinks into a corner.' },
-  { q: 'Can I use it without a connection?', a: 'Yes, for anything already on your device. The timer, the board and the room all run offline.' },
+  { q: 'Can I use it without a connection?', a: 'Yes. After the first visit a full copy is saved on your computer, so every page, the timer and the room open offline. You can also install Nook, so it has its own window and icon.' },
   { q: 'How do I move my work to another computer?', a: 'Export a backup from Settings. It writes one JSON file. Import that file on the other machine and everything is back.' },
   { q: 'Is it free?', a: 'Yes. Nook is free and self hosted. Run it on your own machine and change it however you like.' },
 ];
@@ -81,7 +82,11 @@ export function landing(root, anchor = '') {
       h('summary', {}, h('span', {}, f.q), h('span', { class: 'landing-plus', 'aria-hidden': 'true' }, '+')),
       h('p', { class: 'text-soft text-sm leading-relaxed' }, f.a)))));
 
-  const footer = h('footer', { class: 'landing-footer' }, h('div', { class: 'landing-wrap' },
+  // The person at their computer, in the bottom right corner
+  const deskBox = h('div', { class: 'landing-desk', role: 'img', 'aria-label': 'A person typing at a desk with a computer' });
+  let desk = null;
+
+  const footer = h('footer', { class: 'landing-footer' }, h('div', { class: 'landing-wrap' }, h('div', { class: 'landing-foot-text' },
     h('div', { class: 'flex flex-wrap items-center justify-between gap-6' },
       h('div', { class: 'flex items-center gap-4' }, wordmark('span'), h('p', { class: 'text-sm text-muted' }, 'Tasks, notes, links and a room to work in.')),
       h('nav', { class: 'flex flex-wrap gap-4 text-sm' },
@@ -92,7 +97,7 @@ export function landing(root, anchor = '') {
         h('a', { href: '/pomodoro', class: 'text-soft hover:underline' }, 'Pomodoro'),
         h('a', { href: '/settings', class: 'text-soft hover:underline' }, 'Settings'))),
     h('div', { class: 'flex flex-wrap items-center justify-between gap-6 mt-10 pt-8 border-t border-line' },
-      h('p', { class: 'text-xs text-muted' }, 'Your data stays yours.'))));
+      h('p', { class: 'text-xs text-muted' }, 'Your data stays yours.')))), deskBox);
 
   const hero = h('section', { class: 'landing-hero' }, h('div', { class: 'landing-wrap landing-hero-grid' },
     h('div', { class: 'landing-copy' },
@@ -100,7 +105,8 @@ export function landing(root, anchor = '') {
       h('p', { class: 'landing-lede' }, 'Tasks on a board. Notes that look written. Links in one place. A pomodoro timer with a room to sit in. Nook keeps it all together, and stays out of the way.'),
       h('div', { class: 'flex flex-wrap gap-3 mt-8' },
         h('a', { href: open.href, class: 'btn btn-solid !min-h-12 !px-6 !text-base' }, open.label),
-        h('a', { href: second.href, class: 'btn !min-h-12 !px-6 !text-base' }, second.label)),
+        h('a', { href: second.href, class: 'btn !min-h-12 !px-6 !text-base' }, second.label),
+        installButton('!min-h-12 !px-6 !text-base')),
       h('div', { class: 'mt-7' }, creditBar()),
       h('div', { class: 'flex flex-wrap gap-2 mt-8' }, chip('No account needed'), chip('Works offline'), chip('Your data in one file'), chip('Backup and restore'))),
     h('div', { class: 'landing-stage' }, roomBox, session)));
@@ -135,7 +141,7 @@ export function landing(root, anchor = '') {
       room = createRoom(roomBox);
       room.customise(store.prefs.room);
       room.setActivity(timer.activity());
-      room.setVisible(true);
+      room.setVisible(roomSeen);
     } catch (e) {
       console.error(e);
       roomBox.replaceChildren(h('p', { class: 'text-sm text-muted p-6' }, 'The 3D room needs WebGL, which this browser has turned off.'));
@@ -144,6 +150,28 @@ export function landing(root, anchor = '') {
     }
   };
   loadRoom();
+
+  // The 3D pictures only move while they are on screen, and the desk is not built until it is nearly there.
+  let roomSeen = true, gone = false, asked = false;
+  const loadDesk = async () => {
+    asked = true;
+    try {
+      const { createRoom } = await import('../room/room.js');
+      if (gone) return;
+      desk = createRoom(deskBox, { deskOnly: true });
+      desk.customise(store.prefs.room);
+      desk.setActivity('focus');
+      desk.setStill(still);
+      desk.setVisible(true);
+    } catch (e) { console.error(e); deskBox.remove(); }
+  };
+  const watch3d = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.target === roomBox) { roomSeen = e.isIntersecting; room?.setVisible(roomSeen); }
+      else if (desk) desk.setVisible(e.isIntersecting); else if (e.isIntersecting && !asked) loadDesk();
+    }
+  }, { rootMargin: '300px 0px' });
+  watch3d.observe(roomBox); watch3d.observe(deskBox);
 
   const offTimer = timer.on(paintSession);
   paintSession();
@@ -154,7 +182,10 @@ export function landing(root, anchor = '') {
   return () => {
     offTimer();
     io?.disconnect();
+    gone = true;
+    watch3d.disconnect();
     room?.dispose();
-    room = null;
+    desk?.dispose();
+    room = desk = null;
   };
 }

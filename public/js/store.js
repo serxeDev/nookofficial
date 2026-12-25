@@ -1,6 +1,6 @@
 import { toast } from './ui.js';
 
-const COLLECTIONS = ['tasks', 'sprints', 'notes', 'linkGroups', 'sessions'];
+const COLLECTIONS = ['tasks', 'sprints', 'notes', 'linkGroups', 'sessions', 'boards'];
 
 export const DEFAULTS = {
   settings: {
@@ -9,17 +9,19 @@ export const DEFAULTS = {
   },
   pomodoro: { focus: 25, short: 5, long: 15, every: 4, autoBreak: true, autoFocus: false, autoPlay: false, timerSize: 'large' },
   notes: { keySound: 'creamy', keyVolume: 60 },
+  whiteboard: { tone: 'dark', board: 'main' },
   ui: { on: false, volume: 50 },
   room: {
     wall: '#b98a68', floor: '#8a5a3c', bed: '#c9583f', rug: '#e2b877', light: 'lamp', lightColor: '#ffbd80', view: 'stars',
     setup: 'both', desk: '#c69365', deskStyle: 'classic', chair: '#d9703f',
     skin: '#f0c4a0', hair: '#3b2418', hairStyle: 'bob', top: '#e8d9c0',
     plant: true, cat: true, lights: true, pictures: true, shelf: true, showRug: true, lounge: true, guitar: true, wallShelf: true, clock: true, moon: true, photos: true, hanging: true, floorBits: true, follow: false,
+    items: {}, // What was changed about single items: colours, size of light, in or out of the room
+    layout: {}, // Where moved furniture stands; empty means everything is where it started
   },
 };
 
 const listeners = new Set();
-const authListeners = new Set();
 const LOCAL_KEY = 'nook:data';
 
 const blank = () => Object.fromEntries(COLLECTIONS.map((c) => [c, []]));
@@ -34,12 +36,10 @@ export const store = {
   prefs: structuredClone(DEFAULTS),
   /** fn(name) runs after a collection, or 'prefs', changes. Returns an unsubscribe function. */
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-  onAuth(fn) { authListeners.add(fn); },
   find: (col, id) => store.data[col].find((x) => x.id === id),
 };
 
 const emit = (name) => [...listeners].forEach((fn) => fn(name));
-const emitAuth = () => authListeners.forEach((fn) => fn(store.user));
 
 function mergePrefs(saved = {}) {
   // Settings that no longer exist are dropped, so old saves do not linger.
@@ -63,13 +63,9 @@ function writeLocal() {
   catch { toast('This browser is out of storage, so the last change was not saved.'); }
 }
 
-function resumeLocal() {
-  if (localStorage.getItem('nook:local-user')) { store.user = { name: 'You', local: true }; readLocal(); }
-}
-
 export async function initStore() {
   try { mergePrefs({ settings: JSON.parse(localStorage.getItem('nook:settings')) || {} }); } catch {}
-  const { recaptchaSiteKey, canOpenLinks, version } = await fetch('/api/config').then((r) => r.json());
+  const { recaptchaSiteKey, canOpenLinks, version } = await fetch('/api/config').then((r) => r.json()).catch(() => ({})); // Nook opens without its server too
   store.recaptchaSiteKey = recaptchaSiteKey;
   store.canOpenLinks = Boolean(canOpenLinks);
   store.version = version || '1.0.0';
@@ -128,12 +124,3 @@ export function setPrefs(group, patch) {
 
 /** The settings as plain text, used by the settings page and by a backup. */
 export const prefsOf = () => structuredClone(store.prefs);
-
-export const auth = {
-  /** Marks this browser as the one holding the work. */
-  local() { localStorage.setItem('nook:local-user', '1'); store.user = { name: 'You', local: true }; readLocal(); emitAuth(); },
-  async signOut() {
-    localStorage.removeItem('nook:local-user'); // Data stays, ready for next time.
-    store.user = null; store.data = blank(); emitAuth();
-  },
-};
