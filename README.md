@@ -34,6 +34,8 @@ Drag shapes from the left onto the board. Double-click one to write in it, and p
 
 You can keep as many boards as you like. The button with the board's name, at the top left, opens a panel where you make a new one, open another, open one from a file, and rename, copy, save or delete them.
 
+**Export** beside the name saves the whole board as a PNG, or as a PDF of one A4 page. The picture holds everything on the board, not only what is on the screen, on the light or dark background you are using. The third choice, a Nook file, is the one you can open again and keep editing.
+
 ## The room and its items
 
 Press **Items** on the timer page. The panel on the right lists everything in the room by category, each with a picture taken from its own 3D model. Click one to change its colours and other properties, its size, or to take it out and bring it back.
@@ -91,6 +93,8 @@ The front door at `/` has a hero with the live 3D room, then features, how it wo
 - `public/js/store.js`: all saving, in the browser
 - `public/js/data-io.js`: the backup file format, with no DOM in it
 - `public/js/board-math.js`: the shapes and arrows of the whiteboard
+- `public/js/pages/board-image.js`: whiteboards as PNG and PDF
+- `public/js/download.js`: saving files, and loading the PDF tool
 - `public/js/room/layout.js`: where furniture stands, what fits, and the walk to the bed
 - `public/js/room/arrange.js`: moving furniture by hand
 - `public/js/room/items.js`: every item, its category and what can be changed about it

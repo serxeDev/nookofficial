@@ -1,6 +1,7 @@
 import { store, add, update, remove, setPrefs } from '../store.js';
 import { KEY_SOUNDS, typeSounds, previewKeys } from '../key-sounds.js';
 import { h, icon, button, labelled, select, segmented, ask, toast } from '../ui.js';
+import { download, fileNameOf, loadPdf } from '../download.js';
 import { openMenu } from '../menu.js';
 import { sanitise, fromText } from './rich-text.js';
 import { pinCard } from './pin-card.js';
@@ -165,23 +166,13 @@ function toCanvas(width, height, scale, draw) {
   draw(ctx);
   return c;
 }
-function save(blob, name) {
-  const a = h('a', { href: URL.createObjectURL(blob), download: name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-}
 export const titleOf = (n) => n.body.trim().split('\n')[0].slice(0, 60) || 'Empty note';
 /** A note as a pinned card: its own words, in its own hand. */
 export function noteCard(n, more) {
   const f = fontOf(n.font), text = n.body.trim();
   return pinCard({ label: titleOf(n), text: text.slice(0, 400) || 'Empty note', style: `color:${text ? (INKS[n.ink] || INKS.black).night : 'var(--muted)'};font-size:${f.size * 0.7}px;font-family:"${f.family}"`, ...more });
 }
-const fileName = (n) => titleOf(n).replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'note';
-
-let jspdf;
-const loadPdf = () => (jspdf ??= new Promise((ok, no) => {
-  document.head.append(h('script', { src: '/vendor/jspdf/jspdf.umd.min.js', onload: () => ok(window.jspdf.jsPDF), onerror: () => { jspdf = null; no(new Error('The PDF tool did not load.')); } }));
-}));
+const fileName = (n) => fileNameOf(titleOf(n), 'note');
 
 export function notes(root) {
   const sorted = () => [...store.data.notes].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -334,7 +325,7 @@ export function notes(root) {
     const fontReady = () => document.fonts.load(`20px "${fontOf(note.font).family}"`).then(layout);
 
     const png = () => toCanvas(width, height, 3, (ctx) => paint(ctx, note, m, ink, { width, height }))
-      .toBlob((b) => (b ? save(b, `${fileName(note)}.png`) : toast('This note is too long for one PNG. Save it as a PDF instead.')), 'image/png');
+      .toBlob((b) => (b ? download(b, `${fileName(note)}.png`) : toast('This note is too long for one PNG. Save it as a PDF instead.')), 'image/png');
     const pdf = async () => {
       try {
         const JsPDF = await loadPdf();
@@ -347,7 +338,7 @@ export function notes(root) {
           doc.addImage(c.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, 210, 297);
         }
         doc.setProperties({ title: titleOf(note) });
-        save(doc.output('blob'), `${fileName(note)}.pdf`);
+        download(doc.output('blob'), `${fileName(note)}.pdf`);
       } catch (e) { toast(`Could not make the PDF. ${e.message}`); }
     };
     const del = () => deleteNote(note.id);

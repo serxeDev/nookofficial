@@ -254,7 +254,7 @@ html[data-density="compact"] { --pad: .8rem; --gap: .6rem; }
   .wb-boards { left: 1rem; top: 1rem; } .wb-boards .btn:first-child { max-width: 15rem; padding-inline: .7rem; } .wb-boards .btn svg { flex: none; }
   .wb-side { position: absolute; z-index: 3; inset: 0 0 0 auto; width: 23rem; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--card-border); } .wb-side[hidden] { display: none; }
   .wb.side .wb-view { right: 24rem; } .wb.side .wb-pick, .wb.side .wb-say { left: calc(50% - 11.5rem); top: 4.9rem; }
-  @media (max-width: 1350px) { .wb-pick, .wb-say { top: 4.9rem; } }
+  @media (max-width: 1500px) { .wb-pick, .wb-say { top: 4.9rem; } }
   .wb-list { display: grid; gap: .6rem; }
   .wb-card { position: relative; display: flex; align-items: center; gap: .85rem; padding: .6rem; border-radius: 12px; border: 1px solid var(--card-border); background: var(--white-04); } .wb-card:hover { border-color: var(--white-40); } .wb-card[data-here] { border-color: var(--accent); }
   .wb-open { position: absolute; inset: 0; border-radius: inherit; } .wb-card .tool { position: relative; flex: none; } .wb-card .tool svg { stroke-width: 3; }
@@ -455,7 +455,7 @@ html[data-density="compact"] { --pad: .8rem; --gap: .6rem; }
     .arrange-note { width: 100vw; bottom: auto; top: calc(var(--nav-h) + .35rem); padding-inline: .75rem; font-size: .875rem; }
     .wb { height: calc(100dvh - var(--nav-h) - 3.9rem); }
     .wb-shapes { left: .5rem; right: .5rem; top: auto; bottom: .5rem; transform: none; flex-direction: row; justify-content: space-between; } .wb-shapes .wb-split { width: 1px; height: 1.4rem; margin: 0; } .wb-shapes .tool { min-width: 1.85rem; } .wb-shapes { gap: 0; } .wb-shapes .tool svg { width: 1.35rem; }
-    .wb-boards { left: .5rem; top: .5rem; } .wb-pick { top: 4rem; }
+    .wb-boards { left: .5rem; top: .5rem; } .wb-word { display: none; } .wb-pick { top: 4rem; }
     .wb-side { inset: auto 0 0 0; width: auto; height: 62%; border-left: 0; border-top: 1px solid var(--card-border); } .wb.side .wb-view { right: .5rem; } .wb.side .wb-pick, .wb.side .wb-say { left: 50%; top: 4rem; }
     .wb-view { right: .5rem; bottom: 4rem; max-width: calc(100% - 1rem); } .wb-view .btn { min-height: 2.2rem; padding-inline: .3rem !important; } .wb-view .btn-icon { width: 2.1rem; }
     .wb-pick { width: max-content; max-width: calc(100% - 1rem); gap: .25rem; flex-wrap: wrap; justify-content: center; } .wb-pick .btn-icon { width: 2.1rem; }

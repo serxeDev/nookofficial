@@ -1,7 +1,7 @@
 import { store, setMany, setPrefs } from '../store.js';
 import { h, icon, button, iconButton, ask } from '../ui.js';
 import { openMenu, keepsOwnMenu } from '../menu.js';
-import { SHAPES, MIN_SIZE, ALIGN, VALIGN, alignOf, outline, route, linePath, headPath, boundsOf, readBoard, inBox } from '../board-math.js';
+import { SHAPES, MIN_SIZE, ALIGN, VALIGN, alignOf, outline, route, wireOf, linePath, headPath, boundsOf, readBoard, inBox } from '../board-math.js';
 import { boardPanel, nameOf } from './board-panel.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -71,7 +71,11 @@ export function whiteboard(root) {
   const panel = boardPanel({ current: () => boardId, open: openBoard, settle: () => stopEditing(), onclose: () => { showBoards(false); nameB.focus(); } });
   const nameText = h('span', { class: 'truncate' });
   const nameB = h('button', { type: 'button', class: 'btn btn-quiet', title: 'Open another whiteboard', 'aria-expanded': 'false', onclick: () => showBoards(!panel.shown) }, icon('layers'), nameText, icon('down2'));
-  const boardBar = h('div', { class: 'wb-bar wb-boards', role: 'toolbar', 'aria-label': 'Whiteboards' }, nameB, iconButton('plus', 'New whiteboard', panel.create));
+  const exportB = h('button', { type: 'button', class: 'btn btn-quiet', title: 'Save this whiteboard as a PNG or a PDF', 'aria-label': 'Export this whiteboard', 'aria-haspopup': 'menu', onclick(e) {
+    const r = this.getBoundingClientRect();
+    openMenu({ preventDefault() { e.preventDefault(); }, clientX: r.left, clientY: r.bottom + 8 }, panel.exports(boardId), 'Export');
+  } }, icon('down'), h('span', { class: 'wb-word' }, 'Export'));
+  const boardBar = h('div', { class: 'wb-bar wb-boards', role: 'toolbar', 'aria-label': 'Whiteboards' }, nameB, iconButton('plus', 'New whiteboard', panel.create), exportB);
   const say = h('p', { class: 'wb-say', role: 'status' });
   const area = h('div', { class: 'wb' }, h('h1', { class: 'sr-only' }, 'Whiteboard'), board, boardBar, palette, pickBar, viewBar, say, panel.el);
   root.replaceChildren(area);
@@ -166,7 +170,7 @@ export function whiteboard(root) {
     text.dataset.empty = n.type === 'text' && !n.text && editing !== n.id ? 'Text' : '';
   }
   function paintLines() {
-    const live = new Set(doc.arrows.map((a) => a.id));
+    const live = new Set(doc.arrows.map((a) => a.id)), by = new Map(doc.nodes.map((n) => [n.id, n]));
     for (const [id, l] of lines) if (!live.has(id)) { l.g.remove(); l.label.remove(); lines.delete(id); }
     for (const a of doc.arrows) {
       let l = lines.get(a.id);
@@ -179,10 +183,7 @@ export function whiteboard(root) {
         world.append(label);
         lines.set(a.id, l = { g, hit, line, head, label });
       }
-      const both = doc.arrows.some((b) => b.from === a.to && b.to === a.from);
-      const { points, label } = route(node(a.from), node(a.to), both ? (a.from < a.to ? 12 : -12) : 0);
-      const [end, before] = [points.at(-1), points.at(-2)], far = Math.hypot(end[0] - before[0], end[1] - before[1]) || 1, cut = Math.min(8, far);
-      const drawn = [...points.slice(0, -1), [end[0] - ((end[0] - before[0]) / far) * cut, end[1] - ((end[1] - before[1]) / far) * cut]];
+      const { points, label, drawn } = wireOf(a, doc.arrows, by);
       l.line.setAttribute('d', linePath(drawn)); l.hit.setAttribute('d', linePath(points)); l.head.setAttribute('d', headPath(points));
       l.g.classList.toggle('chosen', chosen.has(a.id));
       l.label.style.left = `${label[0]}px`; l.label.style.top = `${label[1]}px`;
@@ -331,6 +332,7 @@ export function whiteboard(root) {
       { label: 'Undo', ico: 'undo', hint: 'Ctrl+Z', off: !past.length, run: () => step(past, future) }, { label: 'Redo', ico: 'redo', hint: 'Ctrl+Y', off: !future.length, run: () => step(future, past) }, 'line',
       { label: 'Select everything', ico: 'checks', hint: 'Ctrl+A', off: !doc.nodes.length, run: chooseAll }, { label: 'Show everything', ico: 'fit', run: fit },
       { label: store.prefs.whiteboard.tone === 'light' ? 'Dark board' : 'Light board', ico: 'board', run: swapTone }, 'line',
+      ...panel.exports(boardId).slice(0, 2), 'line',
       { label: 'Clear the board', ico: 'trash', danger: true, off: !doc.nodes.length, run: clearBoard }], 'Board');
   });
   board.addEventListener('pointerdown', (e) => {

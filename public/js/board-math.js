@@ -66,6 +66,21 @@ export function headPath(points, size = 11) {
   return `M${x} ${y}L${bx - uy * k} ${by + ux * k}L${bx + uy * k} ${by - ux * k}Z`;
 }
 
+/** The way of one arrow on its board. `drawn` stops short of the point, so the line does not stick out of the arrow head. */
+export function wireOf(a, arrows, by) {
+  const both = arrows.some((b) => b.from === a.to && b.to === a.from);
+  const { points, label } = route(by.get(a.from), by.get(a.to), both ? (a.from < a.to ? 12 : -12) : 0);
+  const [end, before] = [points.at(-1), points.at(-2)], far = Math.hypot(end[0] - before[0], end[1] - before[1]) || 1, cut = Math.min(8, far);
+  return { points, label, drawn: [...points.slice(0, -1), [end[0] - ((end[0] - before[0]) / far) * cut, end[1] - ((end[1] - before[1]) / far) * cut]] };
+}
+
+/** An A4 page around a frame, lying down or standing up, whichever suits it. Small boards are not blown up to fill it. */
+export function pageFor({ x, y, w, h }) {
+  const wide = w >= h, ratio = wide ? 297 / 210 : 210 / 297;
+  const pw = Math.max(w, h * ratio, wide ? 1000 : 1000 * ratio), ph = pw / ratio;
+  return { wide, x: x - (pw - w) / 2, y: y - (ph - h) / 2, w: pw, h: ph };
+}
+
 /** The frame around every shape, or null on an empty board. */
 export function boundsOf(nodes) {
   if (!nodes.length) return null;

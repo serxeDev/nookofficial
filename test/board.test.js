@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHAPES, alignOf, outline, route, headPath, boundsOf, readBoard, readBoardFile, inBox } from '../public/js/board-math.js';
+import { SHAPES, alignOf, outline, route, headPath, boundsOf, readBoard, readBoardFile, inBox, wireOf, pageFor } from '../public/js/board-math.js';
 
 const at = (x, y, type = 'box', w = 100, h = 60) => ({ type, x, y, w, h });
 
@@ -49,4 +49,21 @@ test('a whiteboard comes back from its file, and other files are turned away', (
   const file = readBoardFile(JSON.stringify({ name: ' Plan ', nodes: [{ id: 'a', ...at(0, 0) }], arrows: [] }));
   assert.deepEqual([file.name, file.nodes.length], ['Plan', 1]);
   for (const bad of ['hello', '[]', 'null', '{"data":{}}', '{"nodes":[{"id":1}]}']) assert.equal(readBoardFile(bad), null);
+});
+
+test('a PDF page always holds the whole board, in the middle', () => {
+  for (const f of [{ x: -50, y: 20, w: 3000, h: 400 }, { x: 0, y: 0, w: 300, h: 2600 }, { x: 5, y: 5, w: 200, h: 100 }, { x: 0, y: 0, w: 1000, h: 1000 }]) {
+    const p = pageFor(f);
+    assert.ok(p.x <= f.x + 1e-6 && p.y <= f.y + 1e-6 && p.x + p.w >= f.x + f.w - 1e-6 && p.y + p.h >= f.y + f.h - 1e-6);
+    assert.ok(Math.abs(p.w / p.h - (p.wide ? 297 / 210 : 210 / 297)) < 1e-9);
+    assert.ok(Math.abs(p.x + p.w / 2 - f.x - f.w / 2) < 1e-6);
+  }
+});
+
+test('the line of an arrow stops inside its head, and opposite arrows keep apart', () => {
+  const by = new Map([['a', { id: 'a', type: 'box', x: 0, y: 0, w: 100, h: 80 }], ['b', { id: 'b', type: 'box', x: 300, y: 0, w: 100, h: 80 }]]);
+  const there = { id: '1', from: 'a', to: 'b' }, back = { id: '2', from: 'b', to: 'a' };
+  const one = wireOf(there, [there], by);
+  assert.equal(one.points.at(-1)[0] - one.drawn.at(-1)[0], 8);
+  assert.notEqual(wireOf(there, [there, back], by).points[0][1], wireOf(back, [there, back], by).points[0][1]);
 });

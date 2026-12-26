@@ -1,6 +1,8 @@
 import { store, add, setMany, remove } from '../store.js';
 import { h, icon, button, iconButton, modal, ask, toast, plural } from '../ui.js';
 import { openMenu } from '../menu.js';
+import { download, fileNameOf } from '../download.js';
+import { exportBoard } from './board-image.js';
 import { outline, route, linePath, boundsOf, readBoard, readBoardFile } from '../board-math.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -57,10 +59,14 @@ export function boardPanel({ current, open, settle, onclose }) {
   function save(b) {
     settle();
     const doc = readBoard(store.find('boards', b.id));
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'nook', type: 'whiteboard', name: nameOf(b), ...doc }, null, 1)], { type: 'application/json' }));
-    h('a', { href: url, download: `${nameOf(b).replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'whiteboard'}.json` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    download(new Blob([JSON.stringify({ app: 'nook', type: 'whiteboard', name: nameOf(b), ...doc }, null, 1)], { type: 'application/json' }), `${fileNameOf(nameOf(b), 'whiteboard')}.json`);
   }
+  /** The ways to save a board, as entries for a menu. */
+  const exports = (id) => {
+    const picture = (kind) => { settle(); const b = store.find('boards', id); exportBoard(readBoard(b), nameOf(b), kind); };
+    return [{ label: 'Save as PNG', ico: 'down', run: () => picture('png') }, { label: 'Save as PDF', ico: 'down', run: () => picture('pdf') },
+      { label: 'Save as a Nook file', ico: 'down', run: () => save(store.find('boards', id) || { id }) }];
+  };
   async function drop(b) {
     if (b.nodes?.length && !(await ask('Delete this whiteboard?', `"${nameOf(b)}" and everything on it will be gone for good.`, 'Delete board'))) return;
     settle();
@@ -69,7 +75,7 @@ export function boardPanel({ current, open, settle, onclose }) {
     remove('boards', b.id);
   }
   const options = (e, b) => openMenu(e, [{ title: nameOf(b) }, { label: 'Open', ico: 'open', run: () => open(b.id) }, { label: 'Rename', ico: 'edit', run: () => rename(b) },
-    { label: 'Duplicate', ico: 'copy', run: () => { settle(); open(make(`${nameOf(b)} copy`.slice(0, 60), readBoard(store.find('boards', b.id)))); } }, { label: 'Save as a file', ico: 'down', run: () => save(b) }, 'line',
+    { label: 'Duplicate', ico: 'copy', run: () => { settle(); open(make(`${nameOf(b)} copy`.slice(0, 60), readBoard(store.find('boards', b.id)))); } }, 'line', ...exports(b.id), 'line',
     { label: 'Delete', ico: 'trash', danger: true, off: !store.find('boards', b.id), run: () => drop(b) }], nameOf(b));
 
   function draw() {
@@ -84,5 +90,5 @@ export function boardPanel({ current, open, settle, onclose }) {
         h('button', { type: 'button', class: 'tool', title: 'More', 'aria-label': `More for ${nameOf(b)}`, 'aria-haspopup': 'menu', onclick(e) { const r = this.getBoundingClientRect(); options({ preventDefault() { e.preventDefault(); }, clientX: r.right, clientY: r.bottom + 4 }, b); } }, icon('more')));
     }));
   }
-  return { el, create, draw, show(on) { el.hidden = !on; draw(); if (on) el.querySelector('.btn-solid').focus({ preventScroll: true }); }, get shown() { return !el.hidden; } };
+  return { el, create, draw, exports, show(on) { el.hidden = !on; draw(); if (on) el.querySelector('.btn-solid').focus({ preventScroll: true }); }, get shown() { return !el.hidden; } };
 }
